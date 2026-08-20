@@ -1,0 +1,2385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>直播间主/导播绩效看板</title>
+<style>
+  /* ============ Apple 风格设计令牌 ============ */
+  :root{
+    --bg:#f5f5f7; --panel:#ffffff; --ink:#1d1d1f; --sub:#86868b; --line:#e8e8ed;
+    --blue:#0071e3; --blue-h:#0077ed; --blue-soft:rgba(0,113,227,.08);
+    --green:#34a853; --red:#ff3b30; --orange:#ff9500; --purple:#af52de; --teal:#5ac8fa;
+    --r-lg:20px; --r-md:14px; --r-sm:980px;
+    --shadow:0 1px 2px rgba(0,0,0,.03), 0 6px 24px rgba(0,0,0,.05);
+    --shadow-hover:0 2px 4px rgba(0,0,0,.04), 0 12px 36px rgba(0,0,0,.09);
+    --ease:cubic-bezier(.25,.1,.25,1);
+    --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:var(--font);background:var(--bg);color:var(--ink);
+       font-size:14px;-webkit-font-smoothing:antialiased;line-height:1.5}
+  ::selection{background:rgba(0,113,227,.18)}
+  .app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
+
+  /* ============ 侧边栏 ============ */
+  .sidebar{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:14px;
+           padding:22px 16px;background:rgba(255,255,255,.72);backdrop-filter:saturate(180%) blur(20px);
+           -webkit-backdrop-filter:saturate(180%) blur(20px);border-right:1px solid var(--line)}
+  .brand{padding:0 8px}
+  .brand h1{margin:0;font-size:16px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
+  .brand .sub{font-size:11.5px;color:var(--sub);margin-top:4px;line-height:1.45}
+  .btn{border:none;border-radius:var(--r-sm);padding:10px 18px;font-size:13.5px;cursor:pointer;
+      font-weight:600;font-family:var(--font);transition:all .22s var(--ease);display:inline-flex;align-items:center;gap:6px;justify-content:center}
+  .btn-primary{background:var(--blue);color:#fff;box-shadow:0 1px 3px rgba(0,113,227,.3)}
+  .btn-primary:hover{background:var(--blue-h);transform:scale(1.02)}
+  .btn-primary:active{transform:scale(.98)}
+  .btn-sec{background:rgba(0,0,0,.05);color:var(--ink)}
+  .btn-sec:hover{background:rgba(0,0,0,.09)}
+  .btn-del{background:#fff;color:var(--red);border:1px solid rgba(255,59,48,.35)}
+  .btn-del:hover{background:rgba(255,59,48,.07)}
+  .btn-sm{padding:7px 13px;font-size:12.5px}
+  .room-list{display:flex;flex-direction:column;gap:4px;overflow:auto;flex:1;margin:0 -6px;padding:0 6px}
+  .room-item{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:12px;cursor:pointer;
+             border:1px solid transparent;transition:all .2s var(--ease)}
+  .room-item:hover{background:rgba(0,0,0,.045)}
+  .room-item.active{background:var(--blue-soft);border-color:rgba(0,113,227,.25)}
+  .room-item .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;transition:transform .2s}
+  .room-item.active .dot{transform:scale(1.25)}
+  .room-item .nm{flex:1;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .room-item.active .nm{color:var(--blue)}
+  .room-item .st{font-size:10px;color:var(--sub)}
+  .room-del{flex:0 0 auto;border:none;background:none;color:#c7c7cc;cursor:pointer;font-size:13px;
+             padding:4px 6px;border-radius:7px;line-height:1;transition:all .18s}
+  .room-del:hover{color:var(--red);background:rgba(255,59,48,.09)}
+  .side-foot{font-size:11px;color:var(--sub);line-height:1.6;padding:0 8px}
+  .ver-pill{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 12px;border-radius:var(--r-sm);
+            background:var(--blue-soft);color:var(--blue);font-size:12px;font-weight:600;cursor:pointer;
+            border:1px solid rgba(0,113,227,.18);transition:all .2s var(--ease)}
+  .ver-pill:hover{background:rgba(0,113,227,.14)}
+  .new-badge{font-size:9px;font-weight:800;background:var(--blue);color:#fff;padding:2px 5px;border-radius:5px;letter-spacing:.02em}
+
+  /* ============ 顶栏 ============ */
+  .main{display:flex;flex-direction:column;min-width:0}
+  .topbar{position:sticky;top:0;z-index:40;display:flex;flex-direction:column;gap:10px;
+          padding:16px 28px 0;background:rgba(245,245,247,.8);backdrop-filter:saturate(180%) blur(20px);
+          -webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line)}
+  .topbar-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .topbar .title{font-size:24px;font-weight:700;letter-spacing:-.02em}
+  .topbar .spacer{flex:1}
+  .icon-btn{border:none;background:rgba(0,0,0,.05);color:var(--ink);border-radius:var(--r-sm);
+            padding:8px 14px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:var(--font);
+            transition:all .2s var(--ease);display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .icon-btn:hover{background:rgba(0,0,0,.09);transform:translateY(-1px)}
+  .sync{display:inline-flex;align-items:center;gap:7px;font-size:12px;padding:6px 13px;border-radius:var(--r-sm);
+        background:rgba(52,168,83,.1);color:var(--green);border:1px solid rgba(52,168,83,.22);font-weight:600}
+  .sync.local{background:rgba(255,149,0,.1);color:var(--orange);border-color:rgba(255,149,0,.25)}
+  .sync.fail{background:rgba(255,59,48,.08);color:var(--red);border-color:rgba(255,59,48,.25)}
+  .sync.syncing{background:var(--blue-soft);color:var(--blue);border-color:rgba(0,113,227,.25)}
+  .badge-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+  .sync.syncing .badge-dot{animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.3}}
+  .periodbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px}
+  select,.inp{padding:9px 13px;border:1px solid var(--line);border-radius:11px;font-size:13px;background:#fff;
+              color:var(--ink);font-family:var(--font);transition:border .2s,box-shadow .2s;outline:none}
+  select:focus,.inp:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
+  .topbar .hint-label{font-size:12px;color:var(--sub);font-weight:500;white-space:nowrap}
+
+  /* ============ 内容区 ============ */
+  .content{padding:24px 28px 60px;display:flex;flex-direction:column;gap:20px;max-width:1280px;width:100%;margin:0 auto}
+  .fade-up{animation:fadeUp .5s var(--ease) both}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);
+        overflow:hidden;transition:box-shadow .25s var(--ease)}
+  .card:hover{box-shadow:var(--shadow-hover)}
+  .card-h{padding:18px 22px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .card-h .t{font-size:17px;font-weight:700;letter-spacing:-.01em}
+  .card-h .d{font-size:12px;color:var(--sub)}
+  .card-b{padding:16px 22px 20px}
+
+  /* KPI 卡 */
+  .kpi-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);
+       padding:20px 22px;transition:all .25s var(--ease);animation:fadeUp .5s var(--ease) both}
+  .kpi:hover{transform:translateY(-3px);box-shadow:var(--shadow-hover)}
+  .kpi .lab{font-size:12.5px;color:var(--sub);font-weight:500}
+  .kpi .val{font-size:30px;font-weight:700;letter-spacing:-.02em;margin-top:6px;
+            font-variant-numeric:tabular-nums;line-height:1.15}
+  .kpi .val small{font-size:15px;font-weight:600;color:var(--sub);margin-left:2px}
+  .kpi .delta{display:inline-flex;align-items:center;gap:4px;margin-top:8px;font-size:11.5px;font-weight:600;
+              padding:3px 9px;border-radius:var(--r-sm)}
+  .delta.up{color:var(--green);background:rgba(52,168,83,.1)}
+  .delta.down{color:var(--red);background:rgba(255,59,48,.08)}
+  .delta.flat{color:var(--sub);background:rgba(0,0,0,.05)}
+  .kpi:nth-child(2){animation-delay:.05s}.kpi:nth-child(3){animation-delay:.1s}
+
+  /* 榜单（保留样式以防复用） */
+  .podium{display:flex;flex-direction:column;gap:9px}
+  .pod-row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;
+           background:rgba(0,0,0,.025);transition:all .2s var(--ease);cursor:default}
+  .pod-row:hover{background:rgba(0,0,0,.05)}
+  .pod-row .no{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+               font-size:12.5px;font-weight:700;flex:0 0 auto}
+  .no.g1{background:linear-gradient(135deg,#ffd60a,#ff9f0a);color:#fff}
+  .no.g2{background:linear-gradient(135deg,#c7c7cc,#aeaeb2);color:#fff}
+  .no.g3{background:linear-gradient(135deg,#d8a47f,#b07850);color:#fff}
+  .no.gn{background:rgba(0,0,0,.06);color:var(--sub)}
+  .pod-row .who{flex:1;min-width:0}
+  .pod-row .who .n{font-weight:700;font-size:13.5px}
+  .pod-row .who .m{font-size:11px;color:var(--sub);margin-top:1px}
+  .pod-row .sc{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+  /* 表格 */
+  .tbl-wrap{overflow:auto;max-height:420px;border-radius:10px;border:1px solid var(--line)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:11px 14px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--sub);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;
+     position:sticky;top:0;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);z-index:2}
+  tbody tr:last-child td{border-bottom:none}
+  td.l,th.l{text-align:left}
+  tr.score-row{cursor:pointer;transition:background .18s}
+  tr.score-row:hover{background:rgba(0,113,227,.045)}
+  .rank{font-weight:700}
+  .r1 .rank{color:#c99700}.r2 .rank{color:#8e8e93}.r3 .rank{color:#b07850}
+  .total{font-weight:700;font-size:14.5px}
+  .detail-row td{background:#fafafa;padding:0}
+  .detail-inner{display:flex;gap:16px;padding:14px 18px;flex-wrap:wrap}
+  .metric{flex:1;min-width:150px}
+  .metric .lab{font-size:11.5px;color:var(--sub);margin-bottom:5px;display:flex;justify-content:space-between}
+  .metric .lab b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .bar{height:6px;border-radius:3px;background:rgba(0,0,0,.06);overflow:hidden}
+  .bar > i{display:block;height:100%;background:var(--blue);border-radius:3px;transition:width .6s var(--ease)}
+  .bar.s > i{background:var(--green)} .bar.st > i{background:var(--purple)} .bar.f > i{background:var(--teal)}
+  .bar.h > i{background:var(--orange)}
+  .tag{font-size:10.5px;padding:2px 8px;border-radius:var(--r-sm);background:rgba(0,0,0,.05);
+       color:var(--sub);margin-left:6px;font-weight:600}
+  .tag.blue{background:var(--blue-soft);color:var(--blue)}
+  .tag.green{background:rgba(52,168,83,.12);color:var(--green)}
+  .tag.orange{background:rgba(255,149,0,.12);color:var(--orange)}
+  .tag.red{background:rgba(255,59,48,.1);color:var(--red)}
+  .tag.purple{background:rgba(175,82,222,.1);color:var(--purple)}
+
+  /* 图表 */
+  .chart-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--sub);padding:2px 0 0}
+  .chart-legend .lg{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none;
+                    padding:3px 8px;border-radius:8px;transition:background .15s}
+  .chart-legend .lg:hover{background:rgba(0,0,0,.05)}
+  .chart-legend .lg.off{opacity:.35;text-decoration:line-through}
+  .chart-legend .sw{width:9px;height:9px;border-radius:3px}
+  .chart-tip{position:fixed;z-index:200;pointer-events:none;background:rgba(29,29,31,.92);color:#fff;
+             backdrop-filter:blur(10px);border-radius:12px;padding:10px 13px;font-size:12px;line-height:1.65;
+             box-shadow:0 8px 30px rgba(0,0,0,.3);opacity:0;transform:translateY(4px) scale(.98);
+             transition:opacity .15s,transform .15s;max-width:260px;white-space:nowrap}
+  .chart-tip.on{opacity:1;transform:none}
+  .chart-tip .tt-d{font-weight:700;margin-bottom:3px;color:rgba(255,255,255,.75);font-size:11px}
+  .chart-tip .tt-r{display:flex;align-items:center;gap:7px}
+  .chart-tip .tt-r i{width:8px;height:8px;border-radius:2.5px;display:inline-block;flex:0 0 auto}
+  .chart-tip .tt-r b{margin-left:auto;padding-left:14px;font-variant-numeric:tabular-nums}
+  .heat-wrap{overflow:auto;padding-bottom:4px}
+  .heat-cell{transition:opacity .15s;cursor:pointer}
+  .heat-cell:hover{opacity:.75;stroke:var(--ink);stroke-width:1}
+  .empty-chart{padding:44px 20px;text-align:center;color:var(--sub);font-size:13px}
+  .range-pills{display:inline-flex;gap:6px;flex-wrap:wrap}
+  .range-pills button{border:none;border-radius:var(--r-sm);padding:6px 14px;font-size:12px;font-weight:600;
+                      background:rgba(0,0,0,.05);color:var(--sub);cursor:pointer;font-family:var(--font);
+                      transition:all .2s var(--ease)}
+  .range-pills button:hover{background:rgba(0,0,0,.09);color:var(--ink)}
+  .range-pills button.on{background:var(--ink);color:#fff}
+
+  /* 多选人员标签 */
+  .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:100%}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:var(--r-sm);
+        background:#fff;color:var(--sub);font-size:12.5px;font-weight:600;cursor:pointer;
+        border:1.5px solid var(--line);user-select:none;transition:all .15s var(--ease)}
+  .chip:hover{border-color:#c7c7cc;background:#fafafa}
+  .chip.on{background:var(--blue);color:#fff;border-color:var(--blue);box-shadow:0 2px 8px rgba(0,113,227,.22)}
+  .chip.on:hover{background:var(--blue-h)}
+  .chip .box{width:14px;height:14px;border-radius:4px;border:1.5px solid currentColor;display:flex;
+             align-items:center;justify-content:center;transition:all .15s}
+  .chip.on .box{background:rgba(255,255,255,.25);border-color:rgba(255,255,255,.6)}
+  .chip .box svg{width:9px;height:9px;stroke:currentColor;stroke-width:2.5;fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .15s}
+  .chip.on .box svg{opacity:1}
+  .chip input{position:absolute;opacity:0;width:0;height:0}
+
+  /* 多周期汇总 */
+  .mp-filter-row{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .mp-filter-lab{flex:none;padding:6px 0;font-size:12px;font-weight:700;color:var(--sub);letter-spacing:.05em}
+  .mini-btn{flex:none;margin-top:2px;border:none;background:rgba(0,0,0,.05);color:var(--sub);border-radius:7px;
+            padding:4px 10px;font-size:11.5px;font-weight:600;cursor:pointer;font-family:var(--font);
+            transition:all .15s var(--ease)}
+  .mini-btn:hover{background:rgba(0,113,227,.12);color:var(--blue)}
+  .mp-stats{display:flex;gap:12px;flex-wrap:wrap;margin:4px 0 16px}
+  .mp-stat{flex:1;min-width:150px;padding:12px 16px;border-radius:var(--r-sm);background:var(--blue-soft);
+           font-size:12px;color:var(--sub);border:1px solid rgba(0,113,227,.12)}
+  .mp-stat b{display:block;font-size:17px;font-weight:700;color:var(--ink);margin-top:3px}
+  .mp-stat .delta{font-size:15px}
+  .mp-cell b{display:block}
+  .mp-rank{display:block;font-size:10.5px;color:var(--sub);font-weight:500;margin-top:1px}
+  .mp-none{color:var(--line)}
+
+  /* 分段控件 */
+  .seg{display:inline-flex;background:rgba(0,0,0,.05);border-radius:var(--r-sm);padding:3px;gap:2px}
+  .seg button{border:none;background:transparent;border-radius:7px;padding:5px 12px;font-size:12.5px;
+               font-weight:600;color:var(--sub);cursor:pointer;font-family:var(--font);transition:all .18s var(--ease)}
+  .seg button:hover{color:var(--ink)}
+  .seg button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+
+  /* 多周期汇总看板 */
+  .mp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+  .mp-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:16px 18px;box-shadow:var(--shadow)}
+  .mp-card .lab{font-size:12px;color:var(--sub);font-weight:500}
+  .mp-card .val{font-size:24px;font-weight:700;letter-spacing:-.02em;margin-top:5px;font-variant-numeric:tabular-nums}
+  .mp-card .d{font-size:11.5px;color:var(--sub);margin-top:4px}
+  .mp-filters{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;margin-bottom:16px}
+  .mp-filters .block{display:flex;flex-direction:column;gap:6px}
+  .mp-filters .block .lb{font-size:11.5px;color:var(--sub);font-weight:600}
+  .period-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .period-chips .chip{padding:4px 10px;font-size:12px}
+  .mp-table-wrap{overflow:auto;border-radius:12px;border:1px solid var(--line)}
+  .mp-table-wrap table{font-size:12.5px}
+  .mp-table-wrap th,.mp-table-wrap td{padding:10px 12px}
+  .mp-table-wrap th{background:rgba(250,250,252,.95)}
+  .mp-table-wrap td.trend{min-width:120px}
+  .trend-bar{height:5px;border-radius:3px;background:rgba(0,0,0,.06);overflow:hidden;margin-top:6px}
+  .trend-bar i{display:block;height:100%;background:var(--blue);border-radius:3px}
+  .rank-delta{font-size:10.5px;font-weight:700;margin-left:5px}
+  .rank-delta.up{color:var(--green)} .rank-delta.down{color:var(--red)} .rank-delta.flat{color:var(--sub)}
+  .score-cell{font-weight:600;font-variant-numeric:tabular-nums}
+
+  /* 布局 */
+  .grid2{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;align-items:start}
+  .grid2-13{display:grid;grid-template-columns:1.6fr 1fr;gap:20px;align-items:start}
+  .daily-table-col{min-width:0}
+  .daily-chart-col{position:sticky;top:20px;min-width:0}
+  .daily-chart-col .chart-box{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;box-shadow:var(--shadow)}
+  @media(max-width:1080px){.grid2,.grid2-13{grid-template-columns:1fr}.daily-chart-col{position:static}}
+  @media(max-width:720px){.kpi-grid{grid-template-columns:1fr}.mp-grid{grid-template-columns:1fr}}
+
+  /* 弹窗 */
+  .mask{position:fixed;inset:0;background:rgba(0,0,0,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+        display:none;align-items:center;justify-content:center;z-index:60;opacity:0;transition:opacity .25s}
+  .mask.on{display:flex;opacity:1}
+  .modal{background:#fff;border-radius:22px;width:460px;max-width:92vw;max-height:88vh;display:flex;flex-direction:column;
+         padding:26px;box-shadow:0 24px 80px rgba(0,0,0,.3);animation:modalIn .32s var(--ease)}
+  @keyframes modalIn{from{opacity:0;transform:scale(.94) translateY(12px)}to{opacity:1;transform:none}}
+  .modal h3{margin:0 0 16px;font-size:18px;font-weight:700;letter-spacing:-.01em}
+  .field{margin-bottom:13px}
+  .field label{display:block;font-size:12px;color:var(--sub);margin-bottom:5px;font-weight:500}
+  .field .inp{width:100%}
+  .sheet-row{display:flex;gap:8px;margin-bottom:8px}
+  .sheet-row .inp{flex:1;padding:8px 11px}
+  .sheet-row .inp.sheet-label{flex:0 0 110px}
+  .sheet-row .sheet-del{border:1px solid var(--line);background:#fff;color:var(--red);border-radius:11px;
+    padding:0 12px;font-size:13px;cursor:pointer;flex:0 0 auto}
+  .sheet-row .sheet-del:hover{background:var(--red);color:#fff;border-color:var(--red)}
+  .modal .acts{display:flex;justify-content:flex-end;gap:9px;margin-top:14px}
+  .hint{font-size:11.5px;color:var(--sub);line-height:1.6}
+  textarea.inp{height:74px;font-family:inherit;resize:vertical}
+  .empty{padding:80px 20px;text-align:center;color:var(--sub);font-size:14px}
+  .modal.wide{width:660px}
+  .rules-body{max-height:62vh;overflow:auto;padding-right:4px}
+
+  /* 打分标准编辑器 */
+  .rule-sec{border:1px solid var(--line);border-radius:16px;padding:13px 15px;margin-bottom:12px}
+  .rule-sec h4{margin:0 0 9px;font-size:13.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .rule-sec h4 .d{font-weight:400;font-size:11px;color:var(--sub)}
+  .steps-tbl{width:100%;border-collapse:collapse}
+  .steps-tbl th{background:none;position:static;font-size:11px;color:var(--sub);padding:3px 6px;
+                border-bottom:1px solid var(--line);text-transform:none}
+  .steps-tbl td{padding:4px 6px;border-bottom:none}
+  .steps-tbl input{width:100px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;font-size:12.5px;
+                   background:#fff;color:var(--ink);font-family:var(--font);outline:none;transition:all .2s}
+  .steps-tbl input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
+  .del-row{cursor:pointer;color:var(--red);background:none;border:none;font-size:15px;line-height:1;padding:4px 8px;opacity:.65}
+  .del-row:hover{opacity:1}
+  .add-step{margin-top:7px;font-size:12px;color:var(--blue);background:none;border:none;cursor:pointer;
+            padding:4px 0;font-weight:600;font-family:var(--font)}
+  .add-step:hover{text-decoration:underline}
+  .wgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:11px}
+  .wgrid .field{margin-bottom:0}
+
+  /* 周期管理 */
+  .pm-row{display:flex;align-items:center;gap:11px;padding:12px 14px;border:1px solid var(--line);
+          border-radius:14px;margin-bottom:8px;transition:all .2s var(--ease)}
+  .pm-row:hover{border-color:rgba(0,113,227,.3);box-shadow:var(--shadow)}
+
+  /* 版本日志 */
+  .cl-item{display:flex;gap:14px;padding:16px 4px;border-bottom:1px solid var(--line)}
+  .cl-item:last-child{border-bottom:none}
+  .cl-v{flex:0 0 92px;text-align:center;padding-top:2px}
+  .cl-v .v{font-size:17px;font-weight:800;letter-spacing:-.02em;color:var(--blue)}
+  .cl-v .dt{font-size:10.5px;color:var(--sub);margin-top:2px}
+  .cl-body{flex:1;min-width:0}
+  .cl-body .ti{font-size:14px;font-weight:700;margin-bottom:8px}
+  .cl-li{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.6;color:#48484a;margin-bottom:5px}
+  .cl-li .k{flex:0 0 auto;font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;margin-top:2.5px}
+
+  /* 同级页面导航 */
+  .view-seg{padding:4px;gap:3px}
+  .view-seg button{padding:7px 16px;font-size:13px}
+  .view-seg button.on{background:var(--ink);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  @media(max-width:900px){.view-seg button{padding:6px 11px;font-size:12px}}
+
+  /* 局部更新过渡：仅数据区域淡入，页面结构不动 */
+  .data-swap{animation:dataIn .28s var(--ease)}
+  @keyframes dataIn{from{opacity:.25}to{opacity:1}}
+
+  /* Toast */
+  #toast{position:fixed;top:16px;right:16px;z-index:99;background:rgba(29,29,31,.92);color:#fff;
+         backdrop-filter:blur(10px);padding:12px 18px;border-radius:14px;font-size:12.5px;font-weight:500;
+         box-shadow:0 10px 36px rgba(0,0,0,.3);opacity:0;transform:translateY(-10px) scale(.97);
+         transition:.3s var(--ease);pointer-events:none;max-width:360px}
+  #toast.on{opacity:1;transform:none}
+  #toast .dt{color:#6fd08a;margin-right:8px}
+
+  /* ============ 登录页 / 权限体系 ============ */
+  body.viewer .adm-only{display:none!important}
+  #loginMask{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;
+             background:linear-gradient(160deg,#f5f5f7 0%,#e8e8f0 100%)}
+  #loginMask.off{display:none}
+  .login-card{background:#fff;border-radius:24px;box-shadow:0 24px 80px rgba(0,0,0,.12);
+              width:380px;max-width:92vw;padding:36px 34px;animation:modalIn .4s var(--ease)}
+  .login-card .lg-t{font-size:21px;font-weight:800;letter-spacing:-.02em;text-align:center;margin:0 0 4px}
+  .login-card .lg-s{font-size:12px;color:var(--sub);text-align:center;margin:0 0 22px}
+  .login-card .field{margin-bottom:14px}
+  .login-card .inp{width:100%;padding:12px 14px}
+  #loginErr{color:var(--red);font-size:12px;min-height:18px;margin:2px 0 8px;text-align:center}
+  .login-card .btn-primary{width:100%;padding:12px}
+  .login-hint{font-size:11px;color:var(--sub);text-align:center;margin-top:14px;line-height:1.7}
+  .lg-tabs{display:flex;gap:8px;margin-bottom:18px}
+  .lg-tab{flex:1;padding:10px;border-radius:12px;border:1px solid var(--line);background:#fff;
+          font-size:13.5px;font-weight:700;color:var(--sub);cursor:pointer;transition:all .2s var(--ease)}
+  .lg-tab.on{background:var(--blue-soft);color:var(--blue);border-color:rgba(0,113,227,.35)}
+  #regOk{color:#2e9e5b;font-size:12px;min-height:18px;margin:2px 0 8px;text-align:center;line-height:1.6}
+  .u-tag-pend{background:rgba(255,159,10,.16);color:#b25000;font-size:10px;font-weight:800;
+              padding:2px 7px;border-radius:5px}
+  .whoami{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);
+          padding:6px 12px;border-radius:var(--r-sm);background:rgba(0,0,0,.045)}
+  .whoami b{color:var(--ink)}
+  .whoami .role-tag{font-size:10px;font-weight:800;padding:2px 7px;border-radius:5px}
+  .role-tag.admin{background:var(--blue-soft);color:var(--blue)}
+  .role-tag.viewer{background:rgba(0,0,0,.06);color:var(--sub)}
+
+  /* 用户管理 */
+  .u-row{display:flex;align-items:center;gap:10px;padding:11px 13px;border:1px solid var(--line);
+         border-radius:13px;margin-bottom:8px;transition:all .2s var(--ease)}
+  .u-row:hover{border-color:rgba(0,113,227,.3);box-shadow:var(--shadow)}
+  .u-row .un{font-weight:700;font-size:13.5px}
+  .u-row .uc{font-size:10.5px;color:var(--sub);margin-top:1px}
+  .u-add{border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
+  .u-add .wgrid{grid-template-columns:1fr 1fr}
+
+  /* 骨架屏 */
+  .skel{border-radius:var(--r-lg);background:linear-gradient(100deg,#ececee 40%,#f6f6f8 50%,#ececee 60%);
+        background-size:200% 100%;animation:shimmer 1.4s infinite}
+  @keyframes shimmer{to{background-position:-200% 0}}
+
+  /* 响应式 */
+  @media(max-width:900px){
+    .app{grid-template-columns:1fr}
+    .sidebar{position:static;height:auto;flex-direction:row;align-items:center;flex-wrap:wrap;
+             border-right:none;border-bottom:1px solid var(--line);padding:14px 16px;gap:10px}
+    .brand{flex:1;min-width:150px}
+    .brand h1{font-size:15px}
+    .room-list{flex-direction:row;overflow-x:auto;width:100%;padding-bottom:4px}
+    .room-item{flex:0 0 auto}
+    .side-foot{display:none}
+    .topbar{padding:12px 16px 0}
+    .content{padding:16px 16px 48px}
+    .topbar .title{font-size:19px}
+    .card-h{padding:16px 18px 0}
+    .card-b{padding:14px 18px 18px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 侧边栏 -->
+  <aside class="sidebar">
+    <div class="brand">
+      <h1>直播间主/导播绩效看板</h1>
+      <div class="sub">滚动月归集 · 在线底表直读</div>
+    </div>
+    <button class="btn btn-primary adm-only" id="addRoomBtn">＋ 添加在线数据表</button>
+    <div class="room-list" id="roomList"></div>
+    <div class="side-foot">
+      数据刷新基于在线底表，看板对在线表只读。
+      <br><span class="ver-pill" id="verPill"><span class="new-badge">NEW</span> v3.6 · 更新日志</span>
+    </div>
+  </aside>
+
+  <!-- 主区 -->
+  <section class="main">
+    <div class="topbar">
+      <div class="topbar-row">
+        <span class="title" id="roomTitle">—</span>
+        <span class="seg view-seg" id="viewSeg" title="切换看板页面">
+          <button data-v="main" class="on">绩效看板</button>
+          <button data-v="multi">多周期汇总</button>
+        </span>
+        <span class="spacer"></span>
+        <span class="whoami" id="whoami" style="display:none"><b id="whoName"></b><span class="role-tag admin" id="whoRole"></span></span>
+        <span class="sync local" id="syncBadge"><span class="badge-dot"></span><span id="syncText">本地快照</span></span>
+        <button class="icon-btn adm-only" id="addPeriodBtn" title="新建手动打分周期">新建周期</button>
+        <button class="icon-btn adm-only" id="managePeriodBtn" title="管理打分周期">周期管理</button>
+        <button class="icon-btn adm-only" id="configBtn" title="直播间配置">配置</button>
+        <button class="icon-btn adm-only" id="rulesBtn" title="计算维度与打分标准">打分标准</button>
+        <button class="icon-btn adm-only" id="refreshBtn" title="从在线底表刷新数据">刷新</button>
+        <button class="icon-btn adm-only" id="userBtn" title="用户与权限管理">用户管理</button>
+        <button class="icon-btn" id="logoutBtn" title="退出登录" style="display:none">退出</button>
+      </div>
+      <div class="periodbar">
+        <span class="hint-label" id="sheetLabel" style="display:none">子表/年份</span>
+        <select id="sheetSel" class="inp" style="display:none"></select>
+        <span class="hint-label">打分周期</span>
+        <select id="periodSel" class="inp"></select>
+      </div>
+    </div>
+
+    <div class="content" id="content">
+      <div class="empty">请选择左侧直播间，或点击「添加在线数据表」新建。</div>
+    </div>
+  </section>
+</div>
+
+<!-- 添加直播间 弹窗 -->
+<div class="mask" id="roomMask">
+  <div class="modal">
+    <h3>添加在线数据表链接</h3>
+    <div class="field"><label>直播间名称 *</label><input class="inp" id="f_name" placeholder="如：vivo 抖音直播间"></div>
+    <div class="field"><label>飞书在线底表链接（wiki 或表格 URL）*</label><input class="inp" id="f_url" placeholder="https://my.feishu.cn/wiki/xxxx"></div>
+    <div class="field">
+      <label>子表列表（可选；每个子表 = 一个年份/数据表，可增删；留空则自动取工作簿首个子表）</label>
+      <div id="f_sheets"></div>
+      <button type="button" class="btn btn-sec btn-sm" id="f_addSheet">＋ 添加子表</button>
+    </div>
+    <div class="field"><label>主播名单（可选，每行 真名:昵称；留空按底表自动识别）</label><textarea class="inp" id="f_hosts" placeholder="张鸿丽:腻腻&#10;凌欣:欣欣"></textarea></div>
+    <div class="field"><label>导播名单（可选，每行 真名:昵称）</label><textarea class="inp" id="f_dirs" placeholder="肖昶源:昶源&#10;赵永哲:永哲"></textarea></div>
+    <div class="hint">提交后系统将自动读取在线底表 → 解析 → 按滚动月归集计分，生成独立看板。</div>
+    <div class="acts">
+      <button class="btn btn-sec" id="roomCancel">取消</button>
+      <button class="btn btn-primary" id="roomSubmit">添加并生成看板</button>
+    </div>
+  </div>
+</div>
+
+<!-- 新建打分周期 弹窗 -->
+<div class="mask" id="periodMask">
+  <div class="modal">
+    <h3>新建手动打分周期</h3>
+    <div class="field"><label>周期名称 *</label><input class="inp" id="p_label" placeholder="如：双11冲刺周"></div>
+    <div class="field"><label>开始日期 *</label><input class="inp" id="p_start" type="date"></div>
+    <div class="field"><label>结束日期 *</label><input class="inp" id="p_end" type="date"></div>
+    <div class="hint">手动周期将与自动归集的滚动月并列展示，可随时切换查看。</div>
+    <div class="acts">
+      <button class="btn btn-sec" id="periodCancel">取消</button>
+      <button class="btn btn-primary" id="periodSubmit">创建周期</button>
+    </div>
+  </div>
+</div>
+
+<!-- 直播间配置 弹窗 -->
+<div class="mask" id="configMask">
+  <div class="modal">
+    <h3>直播间配置 <span class="tag blue" id="cfgRoomTag"></span></h3>
+    <div class="field"><label>直播间名称 *</label><input class="inp" id="c_name" placeholder="如：vivo 抖音直播间"></div>
+    <div class="field"><label>在线数据底表链接（飞书 wiki / 表格 URL）</label><input class="inp" id="c_url" placeholder="https://my.feishu.cn/wiki/xxxx"></div>
+    <div class="field">
+      <label>子表列表（每个子表 = 一个年份/数据表，可增删；清空全部则自动取工作簿首个子表）</label>
+      <div id="c_sheets"></div>
+      <button type="button" class="btn btn-sec btn-sm" id="c_addSheet">＋ 添加子表</button>
+    </div>
+    <div class="field"><label>关联主播名单（每行 真名:昵称；留空按底表自动识别）</label><textarea class="inp" id="c_hosts" placeholder="张鸿丽:腻腻&#10;凌欣:欣欣"></textarea></div>
+    <div class="field"><label>关联导播名单（每行 真名:昵称）</label><textarea class="inp" id="c_dirs" placeholder="肖昶源:昶源&#10;赵永哲:永哲"></textarea></div>
+    <div class="hint">各直播间配置相互独立。保存后系统基于本地底表立即重算；若修改了在线链接，请再点「刷新」同步最新底表。</div>
+    <div class="acts">
+      <button class="btn btn-sec" id="cfgCancel">取消</button>
+      <button class="btn btn-primary" id="cfgSubmit">保存配置</button>
+    </div>
+  </div>
+</div>
+
+<!-- 打分标准 弹窗 -->
+<div class="mask" id="rulesMask">
+  <div class="modal wide">
+    <h3 style="flex:1">计算维度与打分标准 <span class="tag blue" id="ruleRoomTag"></span></h3>
+    <div class="rules-body">
+      <div class="rule-sec">
+        <h4>总分权重 <span class="d">总分 = 绩效分 × 绩效权重 + 时长分 × 时长权重</span></h4>
+        <div class="wgrid">
+          <div class="field"><label>绩效分权重（默认 0.8）</label><input class="inp" id="w_perf" type="number" step="0.05" min="0" max="1"></div>
+          <div class="field"><label>时长分权重（默认 0.2）</label><input class="inp" id="w_hour" type="number" step="0.05" min="0" max="1"></div>
+        </div>
+      </div>
+      <div class="rule-sec">
+        <h4>时长分基准（小时） <span class="d">基准得 90 分，每 +1H 加 1 分，封顶 100 分</span></h4>
+        <div class="wgrid">
+          <div class="field"><label>主播 基准（默认 100）</label><input class="inp" id="hh_base" type="number" step="1"></div>
+          <div class="field"><label>主播 封顶（默认 110）</label><input class="inp" id="hh_cap" type="number" step="1"></div>
+          <div class="field"><label>导播 基准（默认 175）</label><input class="inp" id="dh_base" type="number" step="1"></div>
+          <div class="field"><label>导播 封顶（默认 185）</label><input class="inp" id="dh_cap" type="number" step="1"></div>
+        </div>
+      </div>
+      <div id="stepEditors"></div>
+    </div>
+    <div class="hint" style="margin-top:6px">各直播间可单独设置；阶梯自上而下匹配，命中即得对应分数。保存后立即按新标准重算全部周期。</div>
+    <div class="acts">
+      <button class="btn btn-sec" id="ruleReset" style="margin-right:auto">恢复默认标准</button>
+      <button class="btn btn-sec" id="ruleCancel">取消</button>
+      <button class="btn btn-primary" id="ruleSubmit">保存并重算</button>
+    </div>
+  </div>
+</div>
+
+<!-- 通用二次确认 弹窗（层级最高） -->
+<div class="mask" id="confirmMask" style="z-index:80">
+  <div class="modal" style="width:400px">
+    <h3 id="cf_title">确认操作</h3>
+    <div id="cf_body" style="font-size:13px;line-height:1.75"></div>
+    <div class="acts">
+      <button class="btn btn-sec" id="cf_cancel">取消</button>
+      <button class="btn btn-primary" id="cf_ok">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- 周期管理 弹窗 -->
+<div class="mask" id="pmanageMask">
+  <div class="modal" style="width:540px">
+    <h3>打分周期管理 <span class="tag blue" id="pmRoomTag"></span></h3>
+    <div id="pmList" style="max-height:52vh;overflow:auto"></div>
+    <div class="hint" style="margin-top:10px">滚动月由底表数据自动归集，不可删除（底表数据变化时会自动增减）；手动周期删除后，其打分展示将一并移除，原始底表数据不受影响。</div>
+    <div class="acts">
+      <button class="btn btn-sec" id="pmClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 版本更新日志 弹窗 -->
+<div class="mask" id="changelogMask">
+  <div class="modal wide" style="width:600px">
+    <h3>版本更新日志</h3>
+    <div id="clList" style="max-height:64vh;overflow:auto"></div>
+    <div class="acts"><button class="btn btn-primary" id="clClose">我知道了</button></div>
+  </div>
+</div>
+
+<!-- 登录 / 注册页（未认证时全屏覆盖） -->
+<div id="loginMask" class="off">
+  <div class="login-card">
+    <h2 class="lg-t">直播间主/导播绩效看板</h2>
+    <p class="lg-s">请登录后访问</p>
+    <div class="lg-tabs">
+      <button class="lg-tab on" id="tabLogin" type="button">登 录</button>
+      <button class="lg-tab" id="tabReg" type="button">注 册</button>
+    </div>
+    <div id="loginForm">
+      <div class="field"><label>姓名 / 手机号</label><input class="inp" id="li_user" placeholder="请输入姓名或手机号" autocomplete="username"></div>
+      <div class="field"><label>密码</label><input class="inp" id="li_pass" type="password" placeholder="请输入密码" autocomplete="current-password"></div>
+      <div id="loginErr"></div>
+      <button class="btn btn-primary" id="loginSubmit">登 录</button>
+      <div class="login-hint">登录后 72 小时内免重复登录<br>还没有账号？点击上方「注册」创建</div>
+    </div>
+    <div id="regForm" style="display:none">
+      <div class="field"><label>姓名 *</label><input class="inp" id="rg_name" placeholder="请输入真实姓名" autocomplete="name"></div>
+      <div class="field"><label>手机号 *</label><input class="inp" id="rg_phone" placeholder="请输入 11 位手机号" autocomplete="tel"></div>
+      <div class="field"><label>密码 *（不少于 8 位）</label><input class="inp" id="rg_pass" type="password" placeholder="不少于 8 位字符" autocomplete="new-password"></div>
+      <div id="regErr"></div>
+      <div id="regOk"></div>
+      <button class="btn btn-primary" id="regSubmit">注 册</button>
+      <div class="login-hint">新用户注册后需项目负责人审核通过方可登录<br>注册信息自动保存，后期使用姓名/手机号 + 密码登录</div>
+    </div>
+  </div>
+</div>
+
+<!-- 用户与权限管理 弹窗（仅管理员） -->
+<div class="mask" id="usersMask">
+  <div class="modal" style="width:560px">
+    <h3>用户与权限管理 <span class="tag blue">管理员</span></h3>
+    <div id="uList" style="max-height:40vh;overflow:auto"></div>
+    <div class="u-add">
+      <div style="font-weight:700;font-size:13.5px;margin-bottom:10px">添加用户（保存后立即可登录）</div>
+      <div class="wgrid">
+        <div class="field"><label>姓名 *</label><input class="inp" id="nu_user" placeholder="如：张三"></div>
+        <div class="field"><label>手机号 *</label><input class="inp" id="nu_phone" placeholder="11 位手机号"></div>
+        <div class="field"><label>初始密码 *（至少 8 位）</label><input class="inp" id="nu_pass" type="password" placeholder="至少 8 位"></div>
+        <div class="field"><label>角色</label>
+          <select class="inp" id="nu_role"><option value="viewer">普通用户（仅浏览看板）</option><option value="admin">管理员（可管理内容与用户）</option></select>
+        </div>
+      </div>
+      <div class="hint">待审核用户点击「通过审核」后即可登录；管理员可添加直播间、配置打分标准、新建周期、刷新数据并管理用户，普通用户仅可浏览看板与导出 Excel。角色体系支持后续扩展。</div>
+    </div>
+    <div class="acts">
+      <button class="btn btn-sec" id="uClose">关闭</button>
+      <button class="btn btn-primary" id="nuSubmit">添加用户</button>
+    </div>
+  </div>
+</div>
+
+<!-- 重置密码 弹窗 -->
+<div class="mask" id="pwMask" style="z-index:80">
+  <div class="modal" style="width:400px">
+    <h3>重置密码 <span class="tag blue" id="pwUser"></span></h3>
+    <div class="field"><label>新密码 *（不少于 8 位）</label><input class="inp" id="pw_new" type="password" placeholder="不少于 8 位"></div>
+    <div class="hint">重置后该用户需使用新密码重新登录。</div>
+    <div class="acts">
+      <button class="btn btn-sec" id="pwCancel">取消</button>
+      <button class="btn btn-primary" id="pwSubmit">确认重置</button>
+    </div>
+  </div>
+</div>
+
+<div class="chart-tip" id="chartTip"></div>
+<div id="toast"></div>
+
+<script>
+/* ================= 全局状态 ================= */
+/* 云端后端基址：静态托管（如 html2.link）时自动指向 Railway 后端；
+   同源部署（Railway / 本地 server.py）时使用相对路径 */
+const CLOUD_API = 'https://live-dashboard-production-86ff.up.railway.app';
+const API = (location.hostname.endsWith('railway.app') ||
+             /^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/.test(location.hostname) ||
+             /^\d+\.\d+\.\d+\.\d+$/.test(location.hostname) ||
+             location.protocol === 'file:') ? '' : CLOUD_API;
+let ST = { rooms:[], rid:null, scores:null, period:null,
+           sheets:[], sheetKey:'',
+           dailyPerson:null, daySel:null,
+           personDaily:{host:{},dir:{}}, hiddenSeries:{},
+           dailyRole:'host', dailySelected:{host:new Set(), dir:new Set()},
+           dailyRangeMode:'period',
+           mpRole:'host', mpSelectedPeriods:new Set(), mpSelectedPersons:{host:new Set(),dir:new Set()},
+           mpTouched:false, view:'main', user:null };
+
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+/* 按钮忙碌态：执行异步操作期间禁用按钮并显示提示文案，防止重复点击（避免重复提交产生重复记录） */
+async function withBusy(btn, busyText, fn){
+  if(!btn) return fn();
+  if(btn.disabled) return;            // 正在处理中，忽略重复点击
+  const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = busyText;
+  try{ return await fn(); }
+  finally{ btn.disabled = false; btn.textContent = orig; }
+}
+const fmt = (v,d=1)=> v==null?'—':Number(v).toFixed(d);
+const nf = v => v==null?'—':Number(v).toLocaleString('zh-CN',{maximumFractionDigits:1});
+const pct = v => v==null?'—':(Number(v)*100).toFixed(1)+'%';
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ================= 版本日志 ================= */
+const CHANGELOG = [
+  {v:'3.6.4', date:'2026-08-20', title:'每日得分明细导出 Excel', items:[
+    ['new','「每日得分明细」卡片头部新增「导出 Excel」按钮：一键导出当前展示的逐日得分为 .xlsx（含日期、昵称、真名、时长、销售分、停留分、转粉/点击分、日绩效分），列顺序与页面表格一致、行排序（日期倒序）与页面一致'],
+    ['new','导出严格跟随当前筛选：主播/导播端别、时间范围（本期/近7天/近30天/全部）、人员多选（未勾选=全部）均与页面实时结果一致；文件名含「每日得分明细」+ 直播间 + 端别 + 范围 + 导出时间，表内含来源与筛选条件备注行'],
+    ['opt','导出为纯前端零依赖生成（复用 OOXML+ZIP 写入器），不请求服务器、无超时；导出中按钮显示「导出中…」并让出一帧，避免大数据量时页面假死'],
+    ['ui','无数据可导出 / 未登录时给出友好提示（如「本期暂无出场人员可导出」「请先登录后再导出」）'],
+  ]},
+  {v:'3.6.3', date:'2026-08-20', title:'按钮无响应修复 · 存储防损坏 · 权限核验', items:[
+    ['fix','修复「添加并生成看板」无响应：rooms.json 因多线程并发无锁整文件写入而损坏，导致加载/添加/刷新全部中断；已改为加锁 + 原子写 + 滚动备份自动恢复，并把添加看板的在线同步改为后台异步（立即返回 + 实时进度），杜绝卡死与重复点击产生重复房间'],
+    ['fix','修复「注册 / 后台添加用户」无响应：前端网络层统一容错，服务器异常或崩溃时返回明确错误提示而非静默失败；登录/注册/添加按钮加防重复点击与「处理中」反馈'],
+    ['fix','权限核验：注册新用户默认仅「普通用户」且需审核（最低必要权限），普通用户的一切写操作（加看板/加用户/刷新/删改）均被服务端 403 拦截，仅可浏览看板；管理员操作不受影响'],
+    ['opt','数据安全：rooms.json 写入失败自动重试、主备双文件均原子写，损坏时自动从备份恢复，彻底避免配置丢失'],
+  ]},
+  {v:'3.6.2', date:'2026-08-20', title:'手动刷新修复 · 同步状态稳定', items:[
+    ['fix','修复「点刷新无反应/无法同步」：打开看板时后台自动检查（只读版本探测）不再占用同步槽，手动刷新必定抢到槽并触发全量在线同步'],
+    ['fix','修复同步状态提示异常：sync-status 的 msg 改为短状态串（如「已同步（在线直读）」），不再返回完整计分数据导致前端卡顿'],
+    ['opt','在线直读提速：复用 csv-get 自带的版本号，去掉一次多余的 workbook-info 调用，单房间同步 13s → 约 7s'],
+  ]},
+  {v:'3.6.1', date:'2026-08-20', title:'看板加载提速 · 后台异步刷新', items:[
+    ['opt','刷新在线底表改为后台执行：点「刷新」立即返回，不再阻塞看板，完成后自动加载最新数据'],
+    ['opt','看板打开秒开本地缓存，在线表版本检查移至后台（30 秒节流），有更新自动重算，不长时间转圈'],
+    ['new','顶栏同步状态支持实时跟踪：刷新/同步进行中显示进度，完成后自动刷新看板与房间列表'],
+    ['fix','修复大数据量底表（数千行）刷新时看板长时间处于加载状态的问题'],
+  ]},
+  {v:'3.6.0', date:'2026-08-20', title:'多子表（年份）支持 · 在线同步修复', items:[
+    ['new','直播间支持配置多个子表 ID：每个子表可填写年份标签（如 2025 / 2026），可手动添加/删除，用于区分不同年份的打分'],
+    ['new','顶栏新增「子表/年份」切换：同一直播间可快捷切换查看不同年份子表的计分与看板'],
+    ['new','子表年份标签参与日期解析：「X月X日」格式的无年份底表按所选年份归集，历史年份数据不再被误记为当年'],
+    ['fix','修复新建直播间在线链接无法读取数据的问题：lark-cli 改为自动探测本机安装位置并适配 Windows，在线直读恢复正常'],
+    ['opt','「添加在线数据表」与「直播间配置」弹窗改用于子表列表编辑器，支持增删行'],
+  ]},
+  {v:'3.5.0', date:'2026-08-20', title:'注册登录 · 注册审核 · 72 小时免登录', items:[
+    ['new','登录页新增「注册」入口：填写姓名 + 手机号 + 密码（不少于 8 位）即可自助注册，信息自动保存，后期使用姓名或手机号 + 密码登录'],
+    ['new','注册审核机制：新用户注册后需项目负责人（管理员）在「用户管理」中审核通过方可登录；待审核用户置顶展示，支持一键「通过审核」或「拒绝」'],
+    ['new','第一项目负责人（倪金淼）首次注册即自动开通全部权限，无需审核'],
+    ['opt','登录会话有效期调整为 72 小时，期间免重复登录'],
+    ['opt','移除登录页默认管理员账号文字提示；密码统一为不少于 8 位字符'],
+  ]},
+  {v:'3.4.0', date:'2026-08-20', title:'Excel 导出 · 标准化网页 · 管理权限体系', items:[
+    ['new','主播计分卡与导播计分卡各新增「导出 Excel」按钮：一键导出 .xlsx（含计分汇总 + 每日明细两个工作表），文件名含系统名/直播间/端别/导出时间，表头加粗底色、列宽自适应，数据与页面实时显示完全一致'],
+    ['new','新增管理权限体系：登录认证（Cookie 会话，7 天有效）、管理员/普通用户两种角色；管理员可添加直播间、配置打分标准、新建周期、刷新数据并管理用户（添加/改角色/重置密码/删除），普通用户仅可浏览与导出'],
+    ['new','默认管理员 admin / admin123（首次登录后请在「用户管理」中修改密码），未登录访问将显示登录页'],
+    ['opt','网页标准化：服务端监听 0.0.0.0，局域网内任意设备用 Chrome / Edge / Firefox 直接访问，无需安装任何软件或插件；补 favicon 路由消除控制台告警'],
+    ['opt','Excel 导出为纯前端零依赖生成（OOXML + ZIP），导出过程不请求服务器、不影响页面其他功能'],
+  ]},
+  {v:'3.3.0', date:'2026-08-20', title:'筛选体验修复 · 多周期独立页面', items:[
+    ['fix','筛选刷新防闪烁：看板结构一次创建、位置恒定，数据变化仅局部替换对应区域并淡入过渡，不再整页重绘'],
+    ['fix','看板位置锁定：每日得分明细与多周期汇总的渲染顺序固定为常量序列，不受刷新/异步加载时序影响，不会互换位置'],
+    ['fix','修复「清空」按钮无效：新增一键清空全部筛选；所有筛选项为空时默认查询全量数据，勾选状态、查询条件与展示结果三者一致'],
+    ['fix','滚动月归档命名补「xxxx 年」年份前缀（如「2026 年 8 月」），跨年不再产生同名周期'],
+    ['ui','多周期得分汇总拆分为独立页面：顶部新增「绩效看板 / 多周期汇总」同级导航入口，缩短单页长度'],
+    ['fix','每日明细时间范围切换时趋势图同步刷新；人员筛选支持清空（未勾选 = 展示全部人员）'],
+  ]},
+  {v:'3.2.0', date:'2026-08-20', title:'多周期汇总 · 明细筛选 · UI 美化', items:[
+    ['new','新增「多周期得分汇总」看板：支持多选周期、主播/导播维度、多选人员，展示跨周期总分/绩效分/时长分/排名对比与趋势'],
+    ['new','每日得分明细增加时间范围筛选（本期/近7天/近30天/全部），可快速聚焦不同时间窗口'],
+    ['ui','移除人员每日绩效热力图，单页信息层级更聚焦主播/导播记分体系'],
+    ['ui','优化人员芯片选中/未选中视觉，状态对比更直观；修复趋势图下方大面积空白'],
+    ['ui','顶部按钮图标去 emoji，改用文字+简洁 SVG；版本标签改为「NEW」徽章样式'],
+  ]},
+  {v:'3.1.1', date:'2026-08-19', title:'精简 KPI · 剔除场次 · 布局再优化', items:[
+    ['ui','剔除「直播场次」统计维度：总场次 KPI、计分卡场次列、每日明细场次列、热力图下钻场次列全部移除，界面更聚焦主播/导播记分体系'],
+    ['ui','核心 KPI 精简为「直播总时长」「销售达成率」2 张卡，布局由 3 列改为 2 列，信息层级更清晰'],
+    ['fix','继续修复单页滚动布局的留白与对齐，确保 KPI、计分卡、每日明细各区块间距一致、无溢出重叠'],
+  ]},
+  {v:'3.1.0', date:'2026-08-19', title:'统一看板 · 场次统计 · 多人对比', items:[
+    ['new','新增「直播场次」统计字段：总场次 KPI、计分卡场次列、每日得分明细场次列'],
+    ['new','每日得分明细支持「主播 / 导播」维度筛选与多选人员对比，趋势图同步对比展示'],
+    ['ui','合并「概览汇总」「计分卡」「按日数据」为单一界面：仅保留核心 KPI + 主播/导播计分卡 + 每日得分明细 + 绩效热力图'],
+    ['ui','页面与侧边栏统一命名为「直播间主/导播绩效看板」'],
+    ['fix','修复组合图 Y 轴标签与顶部刻度文字重叠问题'],
+  ]},
+  {v:'3.0.0', date:'2026-08-19', title:'概览汇总 · 按日可视化 · 全新 Apple 风格界面', items:[
+    ['new','新增「概览汇总」看板：关键指标总览（场次/时长/达成率/出勤）、环比变化、月度对比、Top 榜单与得分分布'],
+    ['new','新增「按日数据」看板：每日场次与时长组合图、销售达成率趋势、人员绩效热力图，支持自定义时间范围'],
+    ['new','新增本「版本更新日志」板块，记录各版本功能新增、缺陷修复与体验优化'],
+    ['ui','整体视觉重构：借鉴 Apple 官网设计语言 —— 统一配色 / 字体 / 圆角 / 间距与动效，毛玻璃侧栏与顶栏'],
+    ['ui','交互增强：图表悬停十字线与明细提示、点击柱体 / 热力图下钻日明细、周期筛选全局联动、骨架屏加载'],
+    ['opt','响应式多端适配：宽屏三栏卡片 → 平板双列 → 手机单列，侧栏在移动端折叠为顶部横条'],
+  ]},
+  {v:'2.2.0', date:'2026-08-19', title:'打分周期删除修复', items:[
+    ['fix','修复周期删除确认弹窗被周期管理弹窗遮挡、导致删除按钮「看起来灰色且无法删除」的问题'],
+    ['fix','删除按钮改为白底红字危险样式；弹窗内全部按钮统一浅色主题'],
+  ]},
+  {v:'2.1.0', date:'2026-08-19', title:'出勤计算优化', items:[
+    ['fix','人员匹配支持 真名 / 昵称 /「真名（昵称）」混合 / 带说明文字（如「盖盖产品经理直播」）自动归属'],
+    ['fix','组合排班（A+B、A、B）拆分后分别计入各参与人员，不再作为整体记录'],
+    ['fix','自动推导名单过滤「搬家 / 病假 / 代播」等非人名条目'],
+  ]},
+  {v:'2.0.0', date:'2026-08-19', title:'在线直读与多直播间', items:[
+    ['new','数据刷新直接读取在线表格（无需导出文件），按工作簿版本号自动检测更新并重算'],
+    ['new','多直播间管理：独立配置在线链接 / 子表 ID / 主播导播名单，支持删除'],
+    ['new','打分周期管理：滚动月自动归集 + 手动新建周期，支持删除（级联清理）'],
+    ['new','计算维度与打分标准可视化编辑（房间级覆盖，保存即重算）'],
+    ['opt','对在线表格严格只读，看板任何操作不会修改原始数据'],
+  ]},
+  {v:'1.0.0', date:'2026-08-19', title:'初始版本', items:[
+    ['new','主播 / 导播分开排名计分：总分 = 绩效分×80% + 时长分×20%'],
+    ['new','滚动月归集（26 日 ~ 次月 25 日），每人每日得分明细与周期趋势'],
+  ]},
+];
+const CL_META = {new:['新增','blue'],fix:['修复','red'],ui:['界面','purple'],opt:['优化','green']};
+
+/* ================= API ================= */
+/* 统一容错：网络异常 / 服务器崩溃（连接被关闭）/ 非 JSON 响应都返回 {error}，
+   绝不向上抛出未捕获异常 —— 否则按钮点击会因 Promise 静默 reject 而看似"无响应"。 */
+async function api(path, opts){
+  let r;
+  try{
+    r = await fetch(API+path, Object.assign({headers:{'Content-Type':'application/json'},
+      credentials:'include'}, opts||{}));
+  }catch(e){
+    return {error:'网络请求失败：'+(e && e.message ? e.message : '无法连接服务器')};
+  }
+  if(r.status===401){          // 会话失效 / 未登录：弹出登录页
+    showLogin();
+    return {error:'请先登录', unauthorized:true};
+  }
+  if(r.status===403){
+    return {error:'该操作需要管理员权限'};
+  }
+  try{
+    return await r.json();
+  }catch(e){
+    return {error:'服务器响应异常（HTTP '+r.status+'），请稍后重试'};
+  }
+}
+
+/* ================= 登录认证 / 权限 ================= */
+function isAdmin(){ return !!(ST.user && ST.user.role==='admin'); }
+function showLogin(){
+  $('#loginMask').classList.remove('off');
+  setTimeout(()=>{ const u=$('#li_user'); if(u) u.focus(); }, 60);
+}
+function hideLogin(){ $('#loginMask').classList.add('off'); }
+function applyRole(){
+  const me=ST.user;
+  document.body.classList.toggle('viewer', !isAdmin());
+  const w=$('#whoami');
+  if(me){
+    w.style.display='';
+    $('#whoName').textContent=me.username;
+    const rt=$('#whoRole');
+    rt.textContent=isAdmin()?'管理员':'普通用户';
+    rt.className='role-tag '+me.role;
+    $('#logoutBtn').style.display='';
+  }else{
+    w.style.display='none';
+    $('#logoutBtn').style.display='none';
+  }
+}
+async function doLogin(){
+  const username=$('#li_user').value.trim();
+  const password=$('#li_pass').value;
+  $('#loginErr').textContent='';
+  if(!username||!password){ $('#loginErr').textContent='请输入姓名/手机号与密码'; return; }
+  await withBusy($('#loginSubmit'),'登录中…',async()=>{
+    let d;
+    try{
+      const r=await fetch(API+'/api/login',{method:'POST',credentials:'include',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});
+      d=await r.json();
+    }catch(e){ $('#loginErr').textContent='网络请求失败，请检查服务是否已启动'; return; }
+    if(d.error){ $('#loginErr').textContent=d.error; return; }
+    ST.user=d; $('#li_pass').value='';
+    hideLogin(); applyRole(); loadRooms();
+    toast('欢迎回来，'+d.username+'（'+(d.role==='admin'?'管理员':'普通用户')+'）');
+  });
+}
+$('#loginSubmit').onclick=doLogin;
+$('#li_pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+$('#li_user').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#li_pass').focus(); });
+/* ---- 登录 / 注册 页签切换 ---- */
+function switchLg(toLogin){
+  $('#tabLogin').classList.toggle('on',toLogin);
+  $('#tabReg').classList.toggle('on',!toLogin);
+  $('#loginForm').style.display=toLogin?'':'none';
+  $('#regForm').style.display=toLogin?'none':'';
+  $('#loginErr').textContent=''; $('#regErr').textContent=''; $('#regOk').textContent='';
+  if(toLogin){ const u=$('#li_user'); if(u) u.focus(); }
+  else{ const n=$('#rg_name'); if(n) n.focus(); }
+}
+$('#tabLogin').onclick=()=>switchLg(true);
+$('#tabReg').onclick=()=>switchLg(false);
+/* ---- 自助注册：姓名 + 手机号 + 密码（≥8 位）---- */
+async function doRegister(){
+  const name=$('#rg_name').value.trim();
+  const phone=$('#rg_phone').value.trim();
+  const password=$('#rg_pass').value;
+  $('#regErr').textContent=''; $('#regOk').textContent='';
+  if(!name){ $('#regErr').textContent='请填写姓名'; return; }
+  if(!/^\d{11}$/.test(phone)){ $('#regErr').textContent='请填写 11 位手机号'; return; }
+  if(password.length<8){ $('#regErr').textContent='密码不少于 8 位字符'; return; }
+  await withBusy($('#regSubmit'),'注册中…',async()=>{
+    let d;
+    try{
+      const r=await fetch(API+'/api/register',{method:'POST',credentials:'include',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({name,phone,password})});
+      d=await r.json();
+    }catch(e){ $('#regErr').textContent='网络请求失败，请检查服务是否已启动'; return; }
+    if(d.error){ $('#regErr').textContent=d.error; return; }
+    $('#rg_name').value=''; $('#rg_phone').value=''; $('#rg_pass').value='';
+    if(d.status==='active'){
+      // 第一项目负责人：已自动开通全部权限，跳回登录页并带入姓名
+      switchLg(true);
+      $('#li_user').value=name;
+      $('#loginErr').textContent='';
+      toast(d.msg||'注册成功，请登录');
+      setTimeout(()=>{ const p=$('#li_pass'); if(p) p.focus(); }, 80);
+    }else{
+      $('#regOk').textContent=d.msg||'注册成功！信息已保存，待项目负责人审核通过后即可登录使用';
+    }
+  });
+}
+$('#regSubmit').onclick=doRegister;
+$('#rg_pass').addEventListener('keydown',e=>{ if(e.key==='Enter') doRegister(); });
+$('#rg_name').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#rg_phone').focus(); });
+$('#rg_phone').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#rg_pass').focus(); });
+$('#logoutBtn').onclick=async()=>{
+  await fetch(API+'/api/logout',{method:'POST',credentials:'include'});
+  ST.user=null; ST.rid=null; ST.scores=null; ST.rooms=[];
+  applyRole();
+  $('#content').innerHTML='<div class="empty">已退出登录。</div>';
+  $('#roomList').innerHTML='';
+  $('#roomTitle').textContent='—';
+  showLogin();
+};
+/* 启动：先检查会话，未登录则显示登录页 */
+async function boot(){
+  try{
+    const r=await fetch(API+'/api/me',{credentials:'include'});
+    if(r.ok){
+      const me=await r.json();
+      if(me && me.username){ ST.user=me; applyRole(); loadRooms(); return; }
+    }
+  }catch(e){}
+  applyRole(); showLogin();
+}
+
+/* ================= 用户与权限管理 ================= */
+$('#userBtn').onclick=async()=>{
+  const d=await api('/api/users');
+  if(d.error){ alert(d.error); return; }
+  renderUsers(d.users||[]);
+  $('#usersMask').classList.add('on');
+};
+$('#uClose').onclick=()=>$('#usersMask').classList.remove('on');
+function renderUsers(users){
+  const box=$('#uList');
+  if(!users.length){ box.innerHTML='<div class="hint" style="padding:20px 0;text-align:center">暂无用户</div>'; return; }
+  box.innerHTML=users.map(u=>{
+    const pend=u.status==='pending';
+    return `
+    <div class="u-row" ${pend?'style="border-color:rgba(255,159,10,.55);background:rgba(255,159,10,.05)"':''}>
+      <div style="flex:1;min-width:0">
+        <div class="un">${esc(u.username)}
+          ${pend?'<span class="u-tag-pend">待审核</span>':''}
+          <span class="role-tag ${u.role}">${u.role==='admin'?'管理员':'普通用户'}</span>
+          ${u.lead?'<span class="tag blue">项目负责人</span>':''}
+        </div>
+        <div class="uc">${esc(u.phone||'—')} · 注册于 ${esc(u.created_at||'—')}</div>
+      </div>
+      ${pend?`
+        <button class="btn btn-primary btn-sm" data-ok="${esc(u.username)}">通过审核</button>
+        <button class="btn btn-del btn-sm" data-del="${esc(u.username)}">拒绝</button>`
+      :`
+        <select class="inp" data-role="${esc(u.username)}" style="padding:6px 10px;font-size:12px" ${u.lead?'disabled title="项目负责人角色不可更改"':''}>
+          <option value="viewer" ${u.role!=='admin'?'selected':''}>普通用户</option>
+          <option value="admin" ${u.role==='admin'?'selected':''}>管理员</option>
+        </select>
+        <button class="btn btn-sec btn-sm" data-pw="${esc(u.username)}">重置密码</button>
+        ${u.lead?'':`<button class="btn btn-del btn-sm" data-del="${esc(u.username)}">删除</button>`}
+      `}
+    </div>`;}).join('');
+  // 审核通过
+  box.querySelectorAll('button[data-ok]').forEach(btn=>{
+    btn.onclick=async()=>{
+      const r=await api('/api/users/approve',{method:'POST',
+        body:JSON.stringify({username:btn.dataset.ok})});
+      if(r.error){ alert(r.error); return; }
+      toast(r.msg||'已通过审核');
+      const d=await api('/api/users');
+      if(!d.error) renderUsers(d.users||[]);
+    };
+  });
+  box.querySelectorAll('select[data-role]').forEach(sel=>{
+    sel.onchange=async()=>{
+      const r=await api('/api/users/update',{method:'POST',
+        body:JSON.stringify({username:sel.dataset.role, role:sel.value})});
+      if(r.error){ alert(r.error); sel.value=sel.value==='admin'?'viewer':'admin'; return; }
+      toast('已将「'+sel.dataset.role+'」角色更新为'+(sel.value==='admin'?'管理员':'普通用户')+'（其重新登录后生效）');
+      if(sel.dataset.role===ST.user.username && sel.value!=='admin'){
+        // 自己被降级（理论上被拦截，防御处理）
+        ST.user.role=sel.value; applyRole();
+      }
+    };
+  });
+  box.querySelectorAll('button[data-pw]').forEach(btn=>{
+    btn.onclick=()=>{ $('#pwUser').textContent=btn.dataset.pw; $('#pw_new').value=''; $('#pwMask').classList.add('on'); };
+  });
+  box.querySelectorAll('button[data-del]').forEach(btn=>{
+    btn.onclick=()=>{
+      showConfirm({
+        title:'删除用户',
+        html:`确定删除用户「<b>${esc(btn.dataset.del)}</b>」吗？<br><span style="color:var(--red)">该用户将立即失去访问权限。</span>`,
+        danger:true, confirmText:'确认删除',
+        onOk:async()=>{
+          const r=await api('/api/users?name='+encodeURIComponent(btn.dataset.del),{method:'DELETE'});
+          if(r.error){ alert(r.error); return; }
+          toast(r.msg||'用户已删除');
+          const d=await api('/api/users');
+          if(!d.error) renderUsers(d.users||[]);
+        }
+      });
+    };
+  });
+}
+let _pwTarget=null;
+$('#pwCancel').onclick=()=>$('#pwMask').classList.remove('on');
+$('#pwSubmit').onclick=async()=>{
+  const pw=$('#pw_new').value;
+  if(pw.length<8){ alert('密码不少于 8 位'); return; }
+  const r=await api('/api/users/update',{method:'POST',
+    body:JSON.stringify({username:$('#pwUser').textContent, password:pw})});
+  if(r.error){ alert(r.error); return; }
+  $('#pwMask').classList.remove('on');
+  toast('已重置「'+$('#pwUser').textContent+'」的密码');
+};
+$('#nuSubmit').onclick=async()=>{
+  const username=$('#nu_user').value.trim();
+  const phone=$('#nu_phone').value.trim();
+  const password=$('#nu_pass').value;
+  const role=$('#nu_role').value;
+  if(!username||!/^\d{11}$/.test(phone)||password.length<8){
+    alert('请填写姓名、11 位手机号，且密码不少于 8 位'); return;
+  }
+  await withBusy($('#nuSubmit'),'添加中…',async()=>{
+    const r=await api('/api/users',{method:'POST',body:JSON.stringify({username,phone,password,role})});
+    if(r.error){ alert(r.error); return; }
+    $('#nu_user').value=''; $('#nu_phone').value=''; $('#nu_pass').value='';
+    toast('用户「'+username+'」已添加（'+(role==='admin'?'管理员':'普通用户')+'），可直接登录');
+    renderUsers(r.users||[]);
+  });
+};
+
+/* ================= 房间 ================= */
+async function loadRooms(){
+  const d = await api('/api/rooms');
+  ST.rooms = d.rooms||[];
+  renderRooms();
+  if(ST.rooms.length && !ST.rid) selectRoom(ST.rooms[0].id);
+}
+function statusClass(s){
+  if(!s) return 'local';
+  if(s.includes('失败')) return 'fail';
+  if(s.includes('同步中')) return 'syncing';
+  if(s.includes('已同步')) return 'sync';
+  return 'local';
+}
+function renderRooms(){
+  const el = $('#roomList'); el.innerHTML='';
+  ST.rooms.forEach(r=>{
+    const div=document.createElement('div');
+    div.className='room-item'+(r.id===ST.rid?' active':'');
+    const cls=statusClass(r.last_sync_status);
+    const dc = cls==='sync'?'var(--green)':cls==='fail'?'var(--red)':'var(--orange)';
+    div.innerHTML=`<span class="dot" style="background:${dc}"></span>
+      <span class="nm" title="${esc(r.name)}">${esc(r.name)}</span><span class="st">${esc((r.last_sync_status||'').replace('（在线直读）','').replace('（本地缓存）',''))}</span>
+      ${isAdmin()?`<button class="room-del" title="删除该直播间" data-rid="${r.id}">✕</button>`:''}`;
+    div.onclick=()=>selectRoom(r.id);
+    const delBtn=div.querySelector('.room-del');
+    if(delBtn) delBtn.onclick=(e)=>{
+      e.stopPropagation();
+      showConfirm({
+        title:'删除直播间',
+        html:`确定要删除直播间「<b>${esc(r.name)}</b>」吗？<br><br>
+              <span style="color:var(--red)">⚠ 此操作不可恢复</span>，将删除该直播间的看板数据与本地缓存。<br>
+              在线数据表格<strong>不会受到任何影响</strong>，可随时重新添加链接重建看板。`,
+        danger:true, confirmText:'确认删除',
+        onOk:async()=>{
+          const res=await api('/api/rooms/'+r.id,{method:'DELETE'});
+          if(res.error){alert(res.error);return;}
+          if(ST.rid===r.id){ST.rid=null;ST.scores=null;}
+          await loadRooms();
+          if(res.note) setTimeout(()=>toast(res.note),150);
+        }
+      });
+    };
+    el.appendChild(div);
+  });
+}
+
+function showSkeleton(){
+  $('#content').innerHTML = `
+    <div class="kpi-grid">${'<div class="skel" style="height:118px"></div>'.repeat(2)}</div>
+    <div class="skel" style="height:220px"></div>
+    <div class="skel" style="height:280px"></div>
+    <div class="skel" style="height:260px"></div>`;
+}
+
+/* ================= 异步刷新（后台同步 + 轮询） ================= */
+let syncTimer=null;
+function showSyncingPlaceholder(){
+  $('#content').innerHTML='<div class="empty">正在从在线底表同步数据…<br>首次同步可能需要几十秒，完成后会自动加载</div>';
+  const b=$('#syncBadge'); if(b){ b.className='sync syncing'; $('#syncText').textContent='同步中…'; }
+}
+let lastHandledFinish=null;   // 已处理过的同步完成时间戳，避免 done 状态被反复读取导致死循环刷新
+async function pollSync(){
+  if(syncTimer){ clearInterval(syncTimer); syncTimer=null; }
+  if(!ST.rid) return;
+  const url='/api/rooms/'+ST.rid+'/sync-status'+(ST.sheetKey?'?sheet='+encodeURIComponent(ST.sheetKey):'');
+  syncTimer=setInterval(async()=>{
+    let st=null;
+    try{ st=await api(url); }catch(e){ return; }
+    if(!st||st.error) return;
+    if(st.status==='done'){
+      // 同一轮同步只刷新一次（finished 后 _SYNC_TASKS 仍保留 done，避免重复 reload）
+      if(st.finished_at && st.finished_at===lastHandledFinish){ clearInterval(syncTimer); syncTimer=null; return; }
+      lastHandledFinish=st.finished_at;
+      clearInterval(syncTimer); syncTimer=null;
+      if(st.msg) toast(st.msg);
+      await loadRooms(); await selectRoom(ST.rid);
+    }else if(st.status==='error'){
+      clearInterval(syncTimer); syncTimer=null;
+      $('#content').innerHTML='<div class="empty">同步失败：'+esc(st.msg||'未知错误')+'</div>';
+      const b=$('#syncBadge'); if(b){ b.className='sync fail'; $('#syncText').textContent='同步失败'; }
+    }else if(st.status==='idle'){
+      // 无进行中的任务：停止轮询，避免空转
+      clearInterval(syncTimer); syncTimer=null;
+    }
+  },2000);
+}
+
+function renderSheetSel(){
+  const ss=$('#sheetSel'), lab=$('#sheetLabel');
+  const multi = ST.sheets.length>1;
+  const singleLabeled = ST.sheets.length===1 && !!ST.sheets[0].label;
+  if(!multi && !singleLabeled){ ss.style.display='none'; lab.style.display='none'; return; }
+  lab.style.display=''; ss.style.display='';
+  ss.innerHTML='';
+  ST.sheets.forEach(s=>{
+    const o=document.createElement('option');
+    o.value=s.id; o.textContent=s.label? s.label+'（'+s.id+'）' : s.id;
+    ss.appendChild(o);
+  });
+  if(!ST.sheetKey || !ST.sheets.some(s=>s.id===ST.sheetKey)) ST.sheetKey=ST.sheets[0].id;
+  ss.value=ST.sheetKey;
+  ss.onchange=()=>{ ST.sheetKey=ss.value; ST.period=null; loadScores(); };
+}
+
+async function selectRoom(rid){
+  ST.rid=rid; renderRooms();
+  const room=ST.rooms.find(r=>r.id===rid);
+  $('#roomTitle').textContent = room?room.name:'—';
+  // 子表/年份选择器（每个子表=一个年份/数据表，见「配置」弹窗）
+  ST.sheets = (room && room.sheets) || [];
+  renderSheetSel();
+  await loadScores();
+}
+
+async function loadScores(){
+  showSkeleton();
+  const sc = await api('/api/rooms/'+ST.rid+'/scores'+(ST.sheetKey?'?sheet='+encodeURIComponent(ST.sheetKey):''));
+  if(sc.error && sc.syncing){ showSyncingPlaceholder(); pollSync(); return; }
+  if(sc.error){ $('#content').innerHTML='<div class="empty">'+esc(sc.error)+'</div>'; return; }
+  ST.scores=sc;
+  if(sc.auto_sync_note) toast(sc.auto_sync_note);
+  // 周期下拉
+  const sel=$('#periodSel'); sel.innerHTML='';
+  (sc.periods||[]).forEach(p=>{
+    const o=document.createElement('option');
+    o.value=p.label; o.textContent=p.label+(p.kind==='manual'?'（手动）':'（滚动月）');
+    sel.appendChild(o);
+  });
+  if(!ST.period || !sc.periods.some(p=>p.label===ST.period)) ST.period=sc.periods.length?sc.periods[sc.periods.length-1].label:null;
+  sel.value=ST.period;
+  sel.onchange=()=>{ ST.period=sel.value; ST.dailyRangeMode='period'; render(); };
+  buildPersonDaily();
+  updateSync();
+  // 重置筛选状态：切换直播间/子表后各看板恢复默认勾选（全选当前周期人员 / 最近4期+Top5）
+  ST.dailySelected={host:new Set(), dir:new Set()};
+  ST.mpSelectedPeriods=new Set();
+  ST.mpSelectedPersons={host:new Set(), dir:new Set()};
+  ST.mpTouched=false;
+  ST.hiddenSeries={};
+  // 默认全选当前角色全部人员
+  initDailySelection();
+  render();
+  // 看板打开/切换时若后台自动同步正在运行，轮询待其完成后自动刷新（让自动同步结果对当前页面可见）
+  pollSync();
+}
+function updateSync(){
+  const room=ST.rooms.find(r=>r.id===ST.rid);
+  const s=room?room.last_sync_status:'';
+  $('#syncBadge').className='sync '+statusClass(s);
+  $('#syncText').textContent = s||'本地快照';
+}
+function curPeriod(){
+  return (ST.scores.periods||[]).find(p=>p.label===ST.period)||null;
+}
+/* 汇全历史的人员每日数据（滚动月不重叠，直接合并） */
+function buildPersonDaily(){
+  const m={host:{},dir:{}};
+  (ST.scores.periods||[]).forEach(p=>{
+    [['host','hosts'],['dir','directors']].forEach(([k,gk])=>{
+      Object.values(p[gk]||{}).forEach(v=>{
+        if(v.no_data) return;
+        if(!m[k][v.real]) m[k][v.real]={nick:v.nick, real:v.real, days:{}};
+        (v.daily||[]).forEach(d=>{ m[k][v.real].days[d.date]=d; });
+      });
+    });
+  });
+  ST.personDaily=m;
+}
+function initDailySelection(){
+  const p=curPeriod(); if(!p) return;
+  [['host','hosts'],['dir','directors']].forEach(([k,gk])=>{
+    const set=ST.dailySelected[k];
+    const persons=Object.values(p[gk]||{}).filter(x=>!x.no_data);
+    if(!set.size && persons.length) persons.forEach(x=>set.add(x.real));
+  });
+}
+
+/* ================= 统一渲染入口 ================= */
+/* 看板区块顺序恒定（KPI → 计分卡 → 每日明细 → 多周期汇总），
+   无论筛选、刷新、异步加载时序如何，区块只创建一次、位置永不互换；
+   数据变化时仅对各区块内部的数据区域做局部替换，不整页重绘。 */
+const SECTION_ORDER=['kpiRow','scoreCards','dailySection','mpSection'];
+function ensureLayout(){
+  const c=$('#content');
+  [...c.children].forEach(el=>{ if(!SECTION_ORDER.includes(el.id)) el.remove(); });
+  SECTION_ORDER.forEach(id=>{
+    if(!$('#'+id)){ const d=document.createElement('div'); d.id=id; d.style.display='none'; c.appendChild(d); }
+  });
+  // 顺序校正：与 SECTION_ORDER 不一致时按固定顺序重排（防御任何时序异常）
+  const actual=[...c.children].map(el=>el.id);
+  if(SECTION_ORDER.some((id,i)=>actual[i]!==id)){
+    SECTION_ORDER.forEach(id=>{ const el=$('#'+id); if(el) c.appendChild(el); });
+  }
+}
+function applyView(){
+  ['kpiRow','scoreCards','dailySection'].forEach(id=>{
+    const el=$('#'+id); if(el) el.style.display=(ST.view==='main'?'':'none');
+  });
+  const mp=$('#mpSection'); if(mp) mp.style.display=(ST.view==='multi'?'':'none');
+  $$('#viewSeg button').forEach(b=>b.classList.toggle('on', b.dataset.v===ST.view));
+}
+function switchView(v){
+  if(ST.view===v) return;
+  ST.view=v; applyView();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+$$('#viewSeg button').forEach(b=>{ b.onclick=()=>switchView(b.dataset.v); });
+/* 局部替换：只更新数据区域内容，并做淡入过渡，页面结构保持稳定 */
+function swapHTML(el, html){
+  if(!el) return;
+  el.innerHTML=html;
+  el.classList.remove('data-swap'); void el.offsetWidth; el.classList.add('data-swap');
+}
+function render(){
+  if(!ST.scores){ $('#content').innerHTML='<div class="empty">请选择左侧直播间，或点击「添加在线数据表」新建。</div>'; return; }
+  const p=curPeriod();
+  if(!p){ $('#content').innerHTML='<div class="empty">该直播间暂无计分数据</div>'; return; }
+  ensureLayout();
+  renderKPIs();
+  renderScoreCards();
+  renderDailySection();
+  renderMultiPeriodSection();
+  applyView();
+}
+
+/* ================= 核心 KPI ================= */
+function periodStats(p){
+  const daily=(ST.scores.daily||[]).filter(d=>d.date>=p.start&&d.date<=p.end);
+  let hours=0, tgt=0, comp=0, tgtDays=0;
+  daily.forEach(d=>{ hours+=d.hours||0;
+    if(d.sale_target!=null&&d.sale_target>0){ tgt+=d.sale_target; comp+=d.sale_completed||0; tgtDays++; } });
+  return {daily, hours, tgt, comp, ach:tgt>0?comp/tgt:null, tgtDays};
+}
+function deltaHTML(cur, prev, better='up'){
+  if(cur==null) return '<span class="delta flat">—</span>';
+  if(prev==null||prev===0) return '<span class="delta flat">无上期数据</span>';
+  const ch=(cur-prev)/Math.abs(prev)*100;
+  if(Math.abs(ch)<0.05) return '<span class="delta flat">持平</span>';
+  const up=ch>0;
+  const good = better==='up'?up:!up;
+  return `<span class="delta ${good?'up':'down'}">${up?'▲':'▼'} ${Math.abs(ch).toFixed(1)}%</span>`;
+}
+function prevPeriod(p){
+  const plist=ST.scores.periods||[];
+  const idx=plist.findIndex(x=>x.label===p.label);
+  const prev=plist[idx-1]&&plist[idx-1].kind==='rolling'&&!isSameRange(plist[idx-1],p)?plist[idx-1]:null;
+  return prev;
+}
+function renderKPIs(){
+  const p=curPeriod(); const S=periodStats(p); const P=prevPeriod(p); const PS=P?periodStats(P):null;
+  const kpis=[
+    {lab:'直播总时长', val:nf(S.hours), unit:'H', cur:S.hours, prev:PS?PS.hours:null},
+    {lab:'销售达成率', val:S.ach==null?'—':pct(S.ach), unit:'', cur:S.ach, prev:PS?PS.ach:null},
+  ];
+  const html=kpis.map(k=>`
+    <div class="kpi"><div class="lab">${k.lab}</div>
+      <div class="val">${k.val}${k.unit?`<small>${k.unit}</small>`:''}</div>
+      <div>${deltaHTML(k.cur,k.prev)}</div></div>`).join('');
+  const row=$('#kpiRow'); row.className='kpi-grid';
+  swapHTML(row, html);
+}
+function isSameRange(a,b){ return a.start===b.start&&a.end===b.end; }
+
+/* ================= 计分卡 ================= */
+function renderScoreCards(){
+  const p=curPeriod();
+  const el=$('#scoreCards'); el.className='fade-up';
+  const expBtn=role=>`<button class="mini-btn sc-export" data-role="${role}" title="将当前页面显示的计分数据导出为 .xlsx 文件"
+    style="margin-left:8px">导出 Excel</button>`;
+  swapHTML(el, `
+    <div class="card">
+      <div class="card-h"><span class="t">主播计分卡</span>${expBtn('host')}
+        <span class="d">${p.label} · ${p.start}~${p.end} · 点击行展开维度明细</span></div>
+      <div>${personTable(p.hosts,true)}</div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <div class="card-h"><span class="t">导播计分卡</span>${expBtn('dir')}
+        <span class="d">${p.label} · ${p.start}~${p.end} · 点击行展开维度明细</span></div>
+      <div>${personTable(p.directors,false)}</div>
+    </div>`);
+  // 绑定展开
+  el.querySelectorAll('.score-row').forEach(tr=>{
+    tr.onclick=()=>{ const k=tr.dataset.k; const d=document.getElementById('det_'+k); if(d) d.style.display = d.style.display==='none'?'table-row':'none'; };
+  });
+  // 绑定导出
+  el.querySelectorAll('.sc-export').forEach(btn=>{
+    btn.onclick=()=>exportScoreCard(btn.dataset.role);
+  });
+}
+
+/* ================= Excel 导出（.xlsx，零依赖纯前端生成） ================= */
+function rnd(v,d=2){ return v==null?null:Math.round(Number(v)*Math.pow(10,d))/Math.pow(10,d); }
+function exportScoreCard(role){
+  const p=curPeriod();
+  if(!p || !ST.scores){ toast('暂无计分数据可导出'); return; }
+  const room=ST.rooms.find(r=>r.id===ST.rid);
+  const roleName=role==='host'?'主播计分卡':'导播计分卡';
+  const rows=[...Object.values(role==='host'?p.hosts:p.directors)].sort((a,b)=>(a.rank||99)-(b.rank||99));
+  /* Sheet1：计分汇总（与页面计分卡实时显示完全一致） */
+  const head1=['排名','昵称','真名','总分','绩效分','销售达成','停留时长',
+               role==='host'?'转粉率':'点击率','时长分','周期总时长(H)'];
+  const data1=rows.map(x=>[x.rank||'', x.nick||'', x.real||'',
+    rnd(x.total_score), rnd(x.perf_score), rnd(x.sale_score), rnd(x.stay_score),
+    rnd(x.fan_clk_score), rnd(x.hour_score), rnd(x.period_hours,1)]);
+  /* Sheet2：每日明细（该周期内该端全部人员的逐日得分） */
+  const head2=['日期','昵称','真名','时长(H)','销售分','停留分',
+               role==='host'?'转粉分':'点击分','日绩效分'];
+  const data2=[];
+  rows.filter(x=>!x.no_data).forEach(x=>{
+    (x.daily||[]).forEach(d=>{
+      if(d.perf==null) return;
+      data2.push([d.date||'', x.nick||'', x.real||'', rnd(d.day_hours,1),
+                  rnd(d.sale), rnd(d.stay), rnd(d.fan_or_clk), rnd(d.perf)]);
+    });
+  });
+  const pad=n=>String(n).padStart(2,'0');
+  const now=new Date();
+  const ts=`${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const roomName=(room&&room.name?room.name:'直播间').replace(/[\\/:*?"<>|]/g,'');
+  const fname=`直播间绩效看板_${roomName}_${roleName}_${ts}.xlsx`;
+  const meta=`系统：直播间主/导播绩效看板    直播间：${roomName}    端别：${roleName}    打分周期：${p.label}（${p.start} ~ ${p.end}）    导出时间：${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}    导出人：${ST.user?ST.user.username:'—'}`;
+  const ok=xlsxDownload(fname, [
+    {name:'计分汇总', head:head1, rows:data1, meta},
+    {name:'每日明细', head:head2, rows:data2, meta},
+  ]);
+  if(ok) toast(`已导出「${fname}」（${data1.length} 行汇总 · ${data2.length} 行每日明细），数据与页面实时显示一致`);
+}
+/* ================= 每日得分明细 导出 Excel ================= */
+/* 与「每日得分明细」页面完全一致的数据来源、筛选（人员多选 + 时间范围）与排序（日期倒序→排名升序）。
+   纯前端生成 .xlsx，不请求服务器，故无请求超时；大数据量时由按钮忙碌态 + 让帧避免假死。 */
+const DAILY_RANGE_LABEL={period:'本期','7d':'近7天','30d':'近30天',all:'全部'};
+function exportDailyExcel(){
+  // 权限：管理员与普通用户均可导出（纯前端导出，与计分卡导出同一权限模型）；未登录则友好提示
+  if(!ST.user){ toast('请先登录后再导出'); showLogin(); return; }
+  const p=curPeriod();
+  if(!p || !ST.scores){ toast('暂无计分数据可导出'); return; }
+  // 人员筛选：与页面一致（未勾选 = 全部人员）
+  const sel=ST.dailySelected[ST.dailyRole];
+  const persons=dailyPersons().filter(x=>!sel.size||sel.has(x.real));
+  if(!persons.length){ toast('本期暂无出场人员可导出'); return; }
+  // 时间范围筛选：与页面 dailyRangeBounds 完全一致
+  const range=dailyRangeBounds();
+  const rows=[];
+  persons.forEach(pp=>{
+    (pp.daily||[]).forEach(d=>{
+      if(d.perf==null) return;
+      if(range && (d.date<range.start || d.date>range.end)) return;
+      rows.push({person:pp, ...d});
+    });
+  });
+  // 与页面一致的排序：日期倒序，再按排名升序
+  rows.sort((a,b)=> b.date.localeCompare(a.date) || (a.person.rank||99)-(b.person.rank||99));
+  if(!rows.length){
+    toast(range?`所选时间范围（${range.start} ~ ${range.end}）内无数据可导出`:'暂无数据可导出');
+    return;
+  }
+  const isHost=ST.dailyRole==='host';
+  const roleName=isHost?'主播':'导播';
+  // 列与页面表格一一对应、顺序一致（页面「人员」拆为 昵称/真名 两列便于使用）
+  const head=['日期','昵称','真名','时长(H)','销售分','停留分', isHost?'转粉分':'点击分','日绩效分'];
+  const data=rows.map(r=>[r.date||'', r.person.nick||'', r.person.real||'',
+    rnd(r.day_hours,1), rnd(r.sale), rnd(r.stay), rnd(r.fan_or_clk), rnd(r.perf)]);
+  const pad=n=>String(n).padStart(2,'0');
+  const now=new Date();
+  const ts=`${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const dateTime=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  const room=ST.rooms.find(r=>r.id===ST.rid);
+  const roomName=(room&&room.name?room.name:'直播间').replace(/[\\/:*?"<>|]/g,'');
+  const rangeLabel=DAILY_RANGE_LABEL[ST.dailyRangeMode]||'本期';
+  const personLabel=sel.size? persons.map(x=>x.nick).join('、') : '全部人员';
+  // 文件名含「每日得分明细」与导出日期，并附带直播间/端别/范围便于管理
+  const fname=`每日得分明细_${roomName}_${roleName}_${rangeLabel}_${ts}.xlsx`;
+  const meta=`每日得分明细    直播间：${roomName}    端别：${roleName}    打分周期：${p.label}（${p.start} ~ ${p.end}）    时间范围：${rangeLabel}${range?`（${range.start} ~ ${range.end}）`:''}    人员：${personLabel}    导出时间：${dateTime}    导出人：${ST.user.username}`;
+  const ok=xlsxDownload(fname, [{name:'每日得分明细', head, rows:data, meta}]);
+  if(ok) toast(`已导出「${fname}」（${data.length} 行），内容与当前筛选结果一致`);
+}
+/* ---- 最小化 XLSX 写入器：OOXML + ZIP（stored，不压缩），无任何外部依赖 ---- */
+function xlsxDownload(filename, sheets){
+  try{
+    const enc=new TextEncoder();
+    /* CRC32 */
+    const CRCT=(()=>{const t=new Uint32Array(256);
+      for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}
+      return t;})();
+    const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRCT[(c^b[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;};
+    /* ZIP（stored entries）*/
+    const dosTime=d=>((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF;
+    const dosDate=d=>(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+    const zipEntries=[];
+    const addEntry=(name, u8)=>{
+      const nb=enc.encode(name);
+      const crc=crc32(u8);
+      const lh=new Uint8Array(30+nb.length);
+      const dv=new DataView(lh.buffer);
+      dv.setUint32(0,0x04034b50,true); dv.setUint16(4,20,true); dv.setUint16(6,0x0800,true);
+      dv.setUint16(8,0,true); dv.setUint16(10,dosTime(new Date()),true); dv.setUint16(12,dosDate(new Date()),true);
+      dv.setUint32(14,crc,true); dv.setUint32(18,u8.length,true); dv.setUint32(22,u8.length,true);
+      dv.setUint16(26,nb.length,true); dv.setUint16(28,0,true);
+      lh.set(nb,30);
+      zipEntries.push({name:nb, data:u8, crc, lh});
+    };
+    /* XML 辅助 */
+    const xe=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'');
+    const colRef=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26;}return s;};
+    /* 列宽：按表头与内容自适应（中日韩字符按 2 倍宽度计） */
+    const dispW=s=>{let w=0;for(const ch of String(s==null?'':s)) w+=ch.charCodeAt(0)>255?2:1;return w;};
+    function sheetXML(sheet){
+      const nCols=sheet.head.length;
+      const widths=[];
+      for(let c=0;c<nCols;c++){
+        let mx=dispW(sheet.head[c]);
+        sheet.rows.forEach(r=>{ if(r[c]!=null) mx=Math.max(mx,dispW(String(r[c]))); });
+        widths.push(Math.max(9, Math.min(42, mx*1.15+3)));
+      }
+      let cols='<cols>'+widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w.toFixed(1)}" customWidth="1"/>`).join('')+'</cols>';
+      let sd='<sheetData>';
+      let rIdx=1;
+      if(sheet.meta){
+        sd+=`<row r="1"><c r="A1" t="inlineStr" s="2"><is><t xml:space="preserve">${xe(sheet.meta)}</t></is></c></row>`;
+        sd+=`<row r="2"/>`;
+        rIdx=3;
+      }
+      /* 表头行（加粗 + 浅蓝底 + 居中） */
+      sd+=`<row r="${rIdx}">`;
+      sheet.head.forEach((h,c)=>{
+        sd+=`<c r="${colRef(c)}${rIdx}" t="inlineStr" s="1"><is><t>${xe(h)}</t></is></c>`;
+      });
+      sd+='</row>'; rIdx++;
+      /* 数据行 */
+      sheet.rows.forEach(r=>{
+        sd+=`<row r="${rIdx}">`;
+        r.forEach((v,c)=>{
+          const ref=colRef(c)+rIdx;
+          if(typeof v==='number' && isFinite(v)){
+            sd+=`<c r="${ref}"><v>${v}</v></c>`;
+          }else if(v==null||v===''){
+            sd+=`<c r="${ref}"/>`;
+          }else{
+            sd+=`<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`;
+          }
+        });
+        sd+='</row>'; rIdx++;
+      });
+      sd+='</sheetData>';
+      return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols}${sd}</worksheet>`;
+    }
+    const n=sheets.length;
+    const STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="2"><font><sz val="11"/><name val="PingFang SC"/></font><font><b/><sz val="11"/><color rgb="FF1D3E70"/><name val="PingFang SC"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDE9F7"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="3">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center"/></xf>
+</cellXfs>
+</styleSheet>`;
+    const parts={};
+    parts['[Content_Types].xml']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('\n')}
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+    parts['_rels/.rels']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+    parts['xl/workbook.xml']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheets>${sheets.map((s,i)=>`<sheet name="${xe(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets>
+</workbook>`;
+    parts['xl/_rels/workbook.xml.rels']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('\n')}
+<Relationship Id="rId${n+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+    parts['xl/styles.xml']=STYLES;
+    sheets.forEach((s,i)=>{ parts[`xl/worksheets/sheet${i+1}.xml`]=sheetXML(s); });
+    for(const k of Object.keys(parts)) addEntry(k, enc.encode(parts[k]));
+    /* 生成 ZIP 字节流 */
+    const totalLH=zipEntries.reduce((a,e)=>a+e.lh.length+e.data.length,0);
+    const cdSize=zipEntries.reduce((a,e)=>a+46+e.name.length,0);
+    const buf=new Uint8Array(totalLH+cdSize+22);
+    const dv=new DataView(buf.buffer);
+    let off=0;
+    zipEntries.forEach(e=>{
+      e.lhOff=off;
+      buf.set(e.lh,off); off+=e.lh.length;
+      buf.set(e.data,off); off+=e.data.length;
+    });
+    const cdStart=off;
+    zipEntries.forEach(e=>{
+      dv.setUint32(off,0x02014b50,true); dv.setUint16(off+4,20,true); dv.setUint16(off+6,20,true);
+      dv.setUint16(off+8,0x0800,true); dv.setUint16(off+10,0,true);
+      dv.setUint16(off+12,dosTime(new Date()),true); dv.setUint16(off+14,dosDate(new Date()),true);
+      dv.setUint32(off+16,e.crc,true); dv.setUint32(off+20,e.data.length,true); dv.setUint32(off+24,e.data.length,true);
+      dv.setUint16(off+28,e.name.length,true); dv.setUint16(off+30,0,true); dv.setUint16(off+32,0,true);
+      dv.setUint16(off+34,0,true); dv.setUint16(off+36,0,true); dv.setUint32(off+38,0,true); dv.setUint32(off+42,e.lhOff,true);
+      buf.set(e.name,off+46); off+=46+e.name.length;
+    });
+    dv.setUint32(off,0x06054b50,true); dv.setUint16(off+4,0,true); dv.setUint16(off+6,0,true);
+    dv.setUint16(off+8,zipEntries.length,true); dv.setUint16(off+10,zipEntries.length,true);
+    dv.setUint32(off+12,cdSize,true); dv.setUint32(off+16,cdStart,true); dv.setUint16(off+20,0,true);
+    /* 触发下载（Chrome / Edge / Firefox 通用的 Blob + a[download]） */
+    const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url; a.download=filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 1500);
+    return true;
+  }catch(err){
+    console.error('xlsx export failed:', err);
+    toast('导出失败：'+err.message);
+    return false;
+  }
+}
+function personTable(group, isHost){
+  const rows=[...Object.values(group)].sort((a,b)=> (a.rank||99)-(b.rank||99));
+  const R=(ST.scores&&ST.scores.rules)||{};
+  const maxOf=k=>{const s=R[k]||[];return s.length?Math.max(...s.map(x=>Number(x[1]))):null;};
+  const mSale=maxOf('sale_steps')||70, mStay=maxOf('stay_steps')||15,
+        mFc=isHost?(maxOf('fan_steps')||15):(maxOf('clk_steps')||15);
+  const wHour=R.weights?Math.round((Number(R.weights.hour)||0.2)*100):20;
+  const head=`<tr><th class="l">排名</th><th class="l">昵称 / 真名</th><th>总分</th><th>绩效分</th>
+    <th>销售达成</th><th>停留时长</th><th>${isHost?'转粉率':'点击率'}</th><th>时长分</th><th>周期总时长</th></tr>`;
+  let body='';
+  rows.forEach(p=>{
+    const rc=p.rank===1?'r1':p.rank===2?'r2':p.rank===3?'r3':'';
+    if(p.no_data){
+      body+=`<tr><td colspan="9" style="text-align:left;color:var(--sub)">${esc(p.nick)}（${esc(p.real)}）— 本期无出场数据</td></tr>`;
+      return;
+    }
+    body+=`<tr class="score-row ${rc}" data-k="${esc(p.real)}" title="点击展开维度明细">
+      <td class="l rank">${p.rank||'—'}</td>
+      <td class="l"><b>${esc(p.nick)}</b> <span style="color:var(--sub);font-size:11px">${esc(p.real)}</span></td>
+      <td class="total" style="color:${scoreColor(p.total_score)}">${fmt(p.total_score,2)}</td>
+      <td>${fmt(p.perf_score,2)}</td>
+      <td>${fmt(p.sale_score,2)}</td>
+      <td>${fmt(p.stay_score,2)}</td>
+      <td>${fmt(p.fan_clk_score,2)}</td>
+      <td>${fmt(p.hour_score,2)}</td>
+      <td>${fmt(p.period_hours,1)}H</td></tr>
+      <tr class="detail-row" id="det_${esc(p.real)}" style="display:none"><td colspan="9"><div class="detail-inner">
+        ${metric('销售考核（'+mSale+'）', p.daily.length?avgDim(p,'sale'):null,mSale,'s')}
+        ${metric('停留时长（'+mStay+'）', p.daily.length?avgDim(p,'stay'):null,mStay,'st')}
+        ${metric((isHost?'转粉率':'点击率')+'（'+mFc+'）', p.daily.length?avgDim(p,'fan_or_clk'):null,mFc,'f')}
+        ${metric('时长分（'+wHour+'%权重）', p.hour_score,100,'h')}
+      </div></td></tr>`;
+  });
+  return `<div class="tbl-wrap"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+}
+function avgDim(p,key){
+  const v=p.daily.map(d=>d[key]).filter(x=>x!=null);
+  return v.length? v.reduce((a,b)=>a+b,0)/v.length : null;
+}
+function metric(lab,val,max,cls){
+  const w = val==null?0:Math.min(100, val/max*100);
+  return `<div class="metric"><div class="lab"><span>${lab}</span><b>${val==null?'—':fmt(val,2)}</b></div>
+    <div class="bar ${cls}"><i style="width:${w}%"></i></div></div>`;
+}
+function scoreColor(v){
+  if(v==null) return 'var(--sub)';
+  if(v>=55) return 'var(--green)'; if(v>=45) return 'var(--orange)'; return 'var(--red)';
+}
+
+/* ================= 每日得分明细（多选对比） ================= */
+const CHECK_SVG = `<svg viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3"/></svg>`;
+function dailyRangeBounds(){
+  const p=curPeriod(); if(!p) return null;
+  if(ST.dailyRangeMode==='period') return {start:p.start, end:p.end};
+  if(ST.dailyRangeMode==='all') return null;
+  const all=ST.scores.daily||[]; if(!all.length) return {start:p.start, end:p.end};
+  const last=all[all.length-1].date;
+  const n=ST.dailyRangeMode==='7d'?7:30;
+  const start=all[Math.max(0,all.length-n)].date;
+  return {start, end:last};
+}
+function dailyPersons(){
+  const p=curPeriod();
+  const grp=ST.dailyRole==='host'?p.hosts:p.directors;
+  return Object.values(grp).filter(x=>!x.no_data).sort((a,b)=>(a.rank||99)-(b.rank||99));
+}
+function ensureDailyShell(){
+  const sec=$('#dailySection');
+  if(sec.dataset.init) return;
+  sec.dataset.init='1'; sec.className='card fade-up';
+  sec.innerHTML=`
+    <div class="card-h" style="align-items:flex-start;gap:14px">
+      <div>
+        <span class="t">每日得分明细</span>
+        <span class="d">多选人员进行横向对比 · 支持时间范围筛选 · 未勾选时展示全部人员</span>
+      </div>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <span class="range-pills" id="dailyRangePills">
+          <button data-rm="period">本期</button><button data-rm="7d">近 7 天</button>
+          <button data-rm="30d">近 30 天</button><button data-rm="all">全部</button>
+        </span>
+        <span class="seg" id="dailyRoleSeg"><button data-r="host">主播</button><button data-r="dir">导播</button></span>
+        <button class="mini-btn" id="dailyExport" title="将当前筛选的每日得分明细导出为 .xlsx 文件">导出 Excel</button>
+      </div>
+    </div>
+    <div class="card-b" style="padding-top:8px">
+      <div style="margin-bottom:14px;display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap">
+        <div class="chips" id="dailyChips" style="flex:1;min-width:280px"></div>
+        <button class="mini-btn" id="dailyClear" style="margin-top:3px">清空</button>
+      </div>
+      <div class="grid2">
+        <div id="dailyTableWrap" class="daily-table-col"></div>
+        <div id="trendWrap" class="daily-chart-col"></div>
+      </div>
+    </div>`;
+  $$('#dailyRoleSeg button').forEach(b=>{ b.onclick=()=>{ ST.dailyRole=b.dataset.r; renderDailySection(); }; });
+  $$('#dailyRangePills button').forEach(b=>{ b.onclick=()=>{ ST.dailyRangeMode=b.dataset.rm; updateDailyChips(); renderMultiDailyTable(); renderMultiTrend(); }; });
+  $('#dailyClear').onclick=()=>{ ST.dailySelected[ST.dailyRole].clear(); renderDailySection(); };
+  // 导出：忙碌态先渲染一帧，再执行同步生成，避免大数据量时页面看似卡死
+  $('#dailyExport').onclick=function(){ withBusy(this,'导出中…',async()=>{ await new Promise(r=>setTimeout(r,30)); exportDailyExcel(); }); };
+}
+function renderDailySection(){
+  ensureDailyShell();
+  updateDailyChips();
+  renderMultiDailyTable();
+  renderMultiTrend();
+}
+/* 人员芯片就地更新：名单未变时只切换选中态，不重建 DOM（防闪烁） */
+function updateDailyChips(){
+  const persons=dailyPersons();
+  const sel=ST.dailySelected[ST.dailyRole];
+  const box=$('#dailyChips');
+  const key=ST.dailyRole+':'+persons.map(x=>x.real).join('|');
+  if(box.dataset.key!==key){
+    box.dataset.key=key;
+    box.innerHTML=persons.map(pp=>`
+      <label class="chip" data-real="${esc(pp.real)}">
+        <input type="checkbox" value="${esc(pp.real)}">
+        <span class="box">${CHECK_SVG}</span>${esc(pp.nick)}
+      </label>`).join('');
+    box.querySelectorAll('.chip').forEach(lbl=>{
+      lbl.querySelector('input').onchange=()=>{
+        const real=lbl.dataset.real;
+        if(sel.has(real)) sel.delete(real); else sel.add(real);
+        updateDailyChips(); renderMultiDailyTable(); renderMultiTrend();
+      };
+    });
+  }
+  box.querySelectorAll('.chip').forEach(lbl=>{
+    const on=sel.has(lbl.dataset.real);
+    lbl.classList.toggle('on',on);
+    lbl.querySelector('input').checked=on;
+  });
+  $$('#dailyRoleSeg button').forEach(b=>b.classList.toggle('on', b.dataset.r===ST.dailyRole));
+  $$('#dailyRangePills button').forEach(b=>b.classList.toggle('on', b.dataset.rm===ST.dailyRangeMode));
+}
+function renderMultiDailyTable(){
+  const p=curPeriod(); if(!p) return;
+  const sel=ST.dailySelected[ST.dailyRole];
+  // 未勾选任何人员 = 查询全量（全部人员）
+  const persons=dailyPersons().filter(x=>!sel.size||sel.has(x.real));
+  const w=$('#dailyTableWrap');
+  if(!persons.length){ swapHTML(w,'<div class="empty-chart">本期暂无出场人员</div>'); return; }
+  // 时间范围边界
+  const range = dailyRangeBounds();
+  // 合并所有选中人员的日明细行
+  const rows=[];
+  persons.forEach(pp=>{
+    pp.daily.forEach(d=>{
+      if(d.perf==null) return;
+      if(range && (d.date<range.start || d.date>range.end)) return;
+      rows.push({person:pp, ...d});
+    });
+  });
+  rows.sort((a,b)=> b.date.localeCompare(a.date) || (a.person.rank||99)-(b.person.rank||99));
+  const body=rows.map(r=>`<tr>
+    <td class="l">${r.date}</td>
+    <td class="l"><b>${esc(r.person.nick)}</b> <span style="color:var(--sub);font-size:11px">${esc(r.person.real)}</span></td>
+    <td>${fmt(r.day_hours,1)}H</td>
+    <td>${r.sale==null?'—':fmt(r.sale,2)}</td><td>${r.stay==null?'—':fmt(r.stay,2)}</td>
+    <td>${r.fan_or_clk==null?'—':fmt(r.fan_or_clk,2)}</td>
+    <td><b style="color:${scoreColor(r.perf)}">${fmt(r.perf,2)}</b></td></tr>`).join('');
+  const emptyMsg = range ? `所选时间范围（${range.start} ~ ${range.end}）内无数据` : '暂无数据';
+  swapHTML(w, `<div class="tbl-wrap"><table><thead><tr><th class="l">日期</th><th class="l">人员</th><th>时长</th><th>销售分</th><th>停留分</th><th>转粉/点击分</th><th>日绩效分</th></tr></thead><tbody>${body.length?body:`<tr><td colspan="7" class="empty-chart">${emptyMsg}</td></tr>`}</tbody></table></div>`);
+}
+function renderMultiTrend(){
+  const p=curPeriod(); if(!p) return;
+  const sel=ST.dailySelected[ST.dailyRole];
+  const persons=dailyPersons().filter(x=>(!sel.size||sel.has(x.real))&&x.daily.length);
+  const range=dailyRangeBounds();
+  const dates=[...new Set(persons.flatMap(x=>x.daily.filter(d=>d.perf!=null&&(!range || (d.date>=range.start&&d.date<=range.end))).map(d=>d.date)))].sort();
+  const w=$('#trendWrap');
+  if(!dates.length){ swapHTML(w,'<div class="empty-chart">所选范围内暂无数据</div>'); return; }
+  const series=persons.map((pp,idx)=>{
+    const map={}; pp.daily.forEach(d=>{ if(d.perf!=null&&(!range || (d.date>=range.start&&d.date<=range.end))) map[d.date]=d.perf; });
+    return {type:'line', name:pp.nick, values:dates.map(d=>map[d]!=null?map[d]:null),
+            color:PALETTE[idx%PALETTE.length], axis:'l', fmt:v=>v.toFixed(2)};
+  });
+  const cfg={dates, series, yL:{max:100, min:0, fmt:v=>Math.round(v), label:'绩效分'}, height:280};
+  swapHTML(w, comboChart(cfg));
+  bindComboChart('#trendWrap', cfg);
+}
+
+/* ================= 多周期得分汇总（独立页面） ================= */
+function mpPeriodsSorted(){
+  return (ST.scores.periods||[]).slice().sort((a,b)=>a.start.localeCompare(b.start));
+}
+/* 数据构建：
+   - 勾选为空 = 查询全量（全部周期 / 全部人员），与界面勾选状态、展示结果保持一致；
+   - 默认（未做过任何筛选操作时）预勾选最近 4 期 + Top 5，一旦用户操作过筛选（mpTouched），
+     不再自动回填，保证「清空」真正生效。 */
+function mpBuildData(){
+  const all=mpPeriodsSorted();
+  // 清理失效选择
+  const validLabels=new Set(all.map(p=>p.label));
+  [...ST.mpSelectedPeriods].forEach(l=>{ if(!validLabels.has(l)) ST.mpSelectedPeriods.delete(l); });
+  if(!ST.mpTouched && !ST.mpSelectedPeriods.size){
+    all.slice(-4).forEach(p=>ST.mpSelectedPeriods.add(p.label));
+  }
+  const perFilter=ST.mpSelectedPeriods.size? ST.mpSelectedPeriods : null;
+  const periods=perFilter? all.filter(p=>perFilter.has(p.label)) : all;
+  // 人员按真名跨周期合并
+  const gk=ST.mpRole==='host'?'hosts':'directors';
+  const map={};
+  periods.forEach(p=>{
+    Object.values(p[gk]||{}).forEach(v=>{
+      if(!map[v.real]) map[v.real]={nick:v.nick, real:v.real, per:{}};
+      if(!v.no_data) map[v.real].per[p.label]=v;
+    });
+  });
+  const persons=Object.values(map);
+  persons.forEach(x=>{
+    const vals=Object.values(x.per);
+    x.sum=vals.reduce((a,v)=>a+(v.total_score||0),0);
+    x.avg=vals.length?x.sum/vals.length:null;
+    x.cnt=vals.length;
+  });
+  persons.sort((a,b)=>(b.sum||0)-(a.sum||0));
+  // 人员默认 Top 5（仅初始状态）
+  const sel=ST.mpSelectedPersons[ST.mpRole];
+  const validReals=new Set(persons.map(x=>x.real));
+  [...sel].forEach(r=>{ if(!validReals.has(r)) sel.delete(r); });
+  if(!ST.mpTouched && !sel.size && persons.length) persons.slice(0,5).forEach(x=>sel.add(x.real));
+  return {all, periods, persons};
+}
+function mpChosen(persons){
+  const sel=ST.mpSelectedPersons[ST.mpRole];
+  return sel.size? persons.filter(x=>sel.has(x.real)) : persons;
+}
+function ensureMPShell(){
+  const sec=$('#mpSection');
+  if(sec.dataset.init) return;
+  sec.dataset.init='1'; sec.className='card fade-up';
+  sec.innerHTML=`
+    <div class="card-h" style="align-items:flex-start;gap:14px">
+      <div>
+        <span class="t">多周期得分汇总</span>
+        <span class="d">跨周期对比总分 · 得分趋势 · 排名变化 · 未勾选条件时默认查询全量数据</span>
+      </div>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <button class="mini-btn mp-act" data-act="clearAll" style="margin-top:2px">清空筛选</button>
+        <span class="seg" id="mpRoleSeg"><button data-r="host">主播</button><button data-r="dir">导播</button></span>
+      </div>
+    </div>
+    <div class="card-b" style="padding-top:8px">
+      <div class="mp-filter-row">
+        <span class="mp-filter-lab">周期</span>
+        <div class="chips" id="mpPeriodChips"></div>
+        <button class="mini-btn mp-act" data-act="perAll">全选</button>
+        <button class="mini-btn mp-act" data-act="perNone">清空</button>
+      </div>
+      <div class="mp-filter-row">
+        <span class="mp-filter-lab" id="mpPersonLab">主播</span>
+        <div class="chips" id="mpPersonChips"></div>
+        <button class="mini-btn mp-act" data-act="top5">Top 5</button>
+        <button class="mini-btn mp-act" data-act="personAll">全选</button>
+      </div>
+      <div class="mp-stats" id="mpStats"></div>
+      <div class="grid2">
+        <div id="mpTableWrap"></div>
+        <div id="mpTrendWrap"></div>
+      </div>
+    </div>`;
+  $$('#mpRoleSeg button').forEach(b=>{ b.onclick=()=>{ ST.mpRole=b.dataset.r; renderMultiPeriodSection(); }; });
+  sec.querySelectorAll('.mp-act').forEach(btn=>{
+    btn.onclick=()=>{
+      ST.mpTouched=true;
+      const act=btn.dataset.act;
+      if(act==='clearAll'){
+        ST.mpSelectedPeriods.clear();
+        ST.mpSelectedPersons.host.clear(); ST.mpSelectedPersons.dir.clear();
+        toast('已清空全部筛选条件 · 当前展示全量数据');
+      }else if(act==='perAll'){
+        mpPeriodsSorted().forEach(p=>ST.mpSelectedPeriods.add(p.label));
+      }else if(act==='perNone'){
+        ST.mpSelectedPeriods.clear();
+      }else if(act==='top5'){
+        const sel=ST.mpSelectedPersons[ST.mpRole];
+        sel.clear();
+        mpBuildData().persons.slice(0,5).forEach(x=>sel.add(x.real));
+      }else if(act==='personAll'){
+        const sel=ST.mpSelectedPersons[ST.mpRole];
+        sel.clear();
+        mpBuildData().persons.forEach(x=>sel.add(x.real));
+      }
+      renderMultiPeriodSection();
+    };
+  });
+}
+function renderMultiPeriodSection(){
+  ensureMPShell();
+  const sec=$('#mpSection');
+  const {all, periods, persons}=mpBuildData();
+  if(!all.length){ sec.innerHTML='<div class="empty-chart" style="padding:60px 20px">该直播间暂无周期数据</div>'; return; }
+  // 周期芯片：名单未变时只切换选中态
+  const pbox=$('#mpPeriodChips');
+  const pkey=all.map(p=>p.label).join('|');
+  if(pbox.dataset.key!==pkey){
+    pbox.dataset.key=pkey;
+    pbox.innerHTML=all.map(p=>`
+      <label class="chip" data-lab="${esc(p.label)}">
+        <input type="checkbox">
+        <span class="box">${CHECK_SVG}</span>${esc(p.label)}
+      </label>`).join('');
+    pbox.querySelectorAll('.chip').forEach(lbl=>{
+      lbl.querySelector('input').onchange=()=>{
+        ST.mpTouched=true;
+        const lab=lbl.dataset.lab;
+        if(ST.mpSelectedPeriods.has(lab)) ST.mpSelectedPeriods.delete(lab); else ST.mpSelectedPeriods.add(lab);
+        renderMultiPeriodSection();
+      };
+    });
+  }
+  pbox.querySelectorAll('.chip').forEach(lbl=>{
+    const on=ST.mpSelectedPeriods.has(lbl.dataset.lab);
+    lbl.classList.toggle('on',on);
+    lbl.querySelector('input').checked=on;
+  });
+  // 人员芯片：名单未变时只切换选中态
+  const sel=ST.mpSelectedPersons[ST.mpRole];
+  const hbox=$('#mpPersonChips');
+  const hkey=ST.mpRole+':'+periods.map(p=>p.label).join('|');
+  if(hbox.dataset.key!==hkey){
+    hbox.dataset.key=hkey;
+    hbox.innerHTML=persons.map(x=>`
+      <label class="chip" data-real="${esc(x.real)}">
+        <input type="checkbox">
+        <span class="box">${CHECK_SVG}</span>${esc(x.nick)}
+      </label>`).join('');
+    hbox.querySelectorAll('.chip').forEach(lbl=>{
+      lbl.querySelector('input').onchange=()=>{
+        ST.mpTouched=true;
+        const real=lbl.dataset.real;
+        if(sel.has(real)) sel.delete(real); else sel.add(real);
+        renderMultiPeriodSection();
+      };
+    });
+  }
+  hbox.querySelectorAll('.chip').forEach(lbl=>{
+    const on=sel.has(lbl.dataset.real);
+    lbl.classList.toggle('on',on);
+    lbl.querySelector('input').checked=on;
+  });
+  $('#mpPersonLab').textContent=ST.mpRole==='host'?'主播':'导播';
+  $$('#mpRoleSeg button').forEach(b=>b.classList.toggle('on', b.dataset.r===ST.mpRole));
+  const chosen=mpChosen(persons);
+  renderMPSummary(periods, chosen, persons);
+  renderMPTable(periods, chosen);
+  renderMPTrend(periods, chosen);
+}
+function renderMPSummary(periods, chosen, persons){
+  const vals=chosen.map(x=>x.avg).filter(v=>v!=null);
+  const avgAll=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
+  const perFull=!ST.mpSelectedPeriods.size;
+  const perLab=perFull?`全部 ${periods.length} 期`:`${periods.length} 期`;
+  const personFull=!ST.mpSelectedPersons[ST.mpRole].size;
+  const perLab2=personFull?`全部 ${chosen.length} 人`:`${chosen.length} 人`;
+  // 全员整体趋势：首末周期平均总分变化
+  const pFirst=periods[0], pLast=periods[periods.length-1];
+  const avgOf=p=>{ const g=ST.mpRole==='host'?p.hosts:p.directors;
+    const v=Object.values(g).filter(x=>!x.no_data).map(x=>x.total_score||0);
+    return v.length?v.reduce((a,b)=>a+b,0)/v.length:null; };
+  const a1=avgOf(pFirst), a2=avgOf(pLast);
+  let trendHTML='<span class="delta flat">—</span>';
+  if(a1!=null&&a2!=null&&a1>0){
+    const ch=(a2-a1)/Math.abs(a1)*100;
+    trendHTML = Math.abs(ch)<0.05?'<span class="delta flat">持平</span>'
+      : `<span class="delta ${ch>0?'up':'down'}">${ch>0?'▲':'▼'} ${Math.abs(ch).toFixed(1)}%</span>`;
+  }
+  swapHTML($('#mpStats'), `
+    <div class="mp-stat"><b>${perLab}</b>周期筛选${perFull?' · 未勾选=全量':''}</div>
+    <div class="mp-stat"><b>${perLab2}</b>${ST.mpRole==='host'?'主播':'导播'}筛选${personFull?' · 未勾选=全量':''}</div>
+    <div class="mp-stat"><b>${avgAll==null?'—':fmt(avgAll,2)}</b>当前范围人员平均总分</div>
+    <div class="mp-stat"><b>${trendHTML}</b>全员首末周期平均分变化</div>`);
+}
+function renderMPTable(periods, chosen){
+  const w=$('#mpTableWrap');
+  if(!periods.length){ swapHTML(w,'<div class="empty-chart">请至少选择一个周期</div>'); return; }
+  if(!chosen.length){ swapHTML(w,'<div class="empty-chart">当前范围暂无人员数据</div>'); return; }
+  const periodHead=periods.map(p=>`<th>${esc(p.label)}</th>`).join('');
+  const body=chosen.map(x=>{
+    const cells=periods.map(p=>{
+      const v=x.per[p.label];
+      if(!v) return `<td class="mp-cell"><span class="mp-none">—</span></td>`;
+      return `<td class="mp-cell"><b style="color:${scoreColor(v.total_score)}">${fmt(v.total_score,2)}</b><span class="mp-rank">#${v.rank||'—'}</span></td>`;
+    }).join('');
+    const vals=Object.values(x.per);
+    const first=vals[0], last=vals[vals.length-1];
+    let tr='<span class="delta flat">—</span>';
+    if(first&&last&&first.total_score!=null&&last.total_score!=null){
+      const d=last.total_score-first.total_score;
+      tr = Math.abs(d)<0.005?'<span class="delta flat">持平</span>'
+        : `<span class="delta ${d>0?'up':'down'}">${d>0?'▲':'▼'} ${Math.abs(d).toFixed(2)}</span>`;
+    }
+    const lastRank=last&&last.rank?('#'+last.rank):'—';
+    let rk='<span style="color:var(--sub)">—</span>';
+    if(first&&last&&first.rank&&last.rank){
+      const d=first.rank-last.rank;
+      rk = d>0?`<span class="delta up">↑${d}</span>`:d<0?`<span class="delta down">↓${-d}</span>`:'<span class="delta flat">—</span>';
+    }
+    return `<tr>
+      <td class="l"><b>${esc(x.nick)}</b> <span style="color:var(--sub);font-size:11px">${esc(x.real)}</span></td>
+      ${cells}
+      <td><b>${fmt(x.sum,2)}</b></td>
+      <td>${x.avg==null?'—':fmt(x.avg,2)}</td>
+      <td>${lastRank} ${rk}</td>
+      <td>${tr}</td></tr>`;
+  }).join('');
+  swapHTML(w, `<div class="tbl-wrap"><table><thead><tr><th class="l">人员</th>${periodHead}<th>汇总总分</th><th>平均分</th><th>最新排名 / 变化</th><th>首末趋势</th></tr></thead><tbody>${body}</tbody></table></div>`);
+}
+function renderMPTrend(periods, chosen){
+  const w=$('#mpTrendWrap');
+  if(!periods.length||!chosen.length){ swapHTML(w,'<div class="empty-chart">选择周期与人员后展示跨周期得分趋势</div>'); return; }
+  const labels=periods.map(p=>p.label);
+  const series=chosen.map((x,idx)=>{
+    const map={}; periods.forEach(p=>{ const v=x.per[p.label]; if(v) map[p.label]=v.total_score; });
+    return {type:'line', name:x.nick, values:labels.map(l=>map[l]!=null?map[l]:null),
+            color:PALETTE[idx%PALETTE.length], axis:'l', fmt:v=>v.toFixed(2)};
+  });
+  const cfg={dates:labels, series, yL:{fmt:v=>Math.round(v), label:'总分'}, height:280,
+             xLab:l=>l, rerender:()=>renderMultiPeriodSection()};
+  swapHTML(w, comboChart(cfg));
+  bindComboChart('#mpTrendWrap', cfg);
+}
+
+
+const PALETTE=['#0071e3','#34a853','#af52de','#ff9500','#5ac8fa','#ff3b30','#8e8e93','#30d158'];
+function ensureTip(){
+  let el=$('#chartTip');
+  if(!el){ el=document.createElement('div'); el.id='chartTip'; el.className='chart-tip'; document.body.appendChild(el); }
+  return el;
+}
+function showTip(html, ev){
+  const el=ensureTip();
+  el.innerHTML=html; el.classList.add('on');
+  const pad=14, w=el.offsetWidth, h=el.offsetHeight;
+  let x=ev.clientX+pad, y=ev.clientY+pad;
+  if(x+w>innerWidth-8) x=ev.clientX-w-pad;
+  if(y+h>innerHeight-8) y=ev.clientY-h-pad;
+  el.style.left=x+'px'; el.style.top=y+'px';
+}
+function hideTip(){ const el=$('#chartTip'); if(el) el.classList.remove('on'); }
+
+function comboChart(cfg){
+  const dates=cfg.dates||[];
+  if(!dates.length) return '<div class="empty-chart">暂无数据</div>';
+  const W=860, H=cfg.height||300, padL=48, padR=48, padT=18, padB=30;
+  const n=dates.length;
+  const iw=W-padL-padR, ih=H-padT-padB;
+  const x=i=> n===1? padL+iw/2 : padL + i*iw/(n-1);
+  const bw=Math.max(3, Math.min(26, iw/n*0.62));
+  const yLmax=cfg.yL&&cfg.yL.max!=null?cfg.yL.max:null;
+  const yRmax=cfg.yR&&cfg.yR.max!=null?cfg.yR.max:null;
+  const autos=v=>{const t=v.filter(x=>x!=null);return t.length?Math.max(...t):1;};
+  const Lmax=yLmax!=null?yLmax:autos(cfg.series.filter(s=>s.axis!=='r').flatMap(s=>s.values));
+  const Rvals=cfg.series.filter(s=>s.axis==='r').flatMap(s=>s.values);
+  const Rtmp=autos(Rvals);
+  const Rmax=yRmax!=null?yRmax:(Rtmp<=1?1:Math.ceil(Rtmp*1.15));
+  const Rmin=cfg.yR&&cfg.yR.min!=null?cfg.yR.min:(Rtmp<=1?0:0);
+  const yL=v=> padT+ih-(v/Lmax)*ih;
+  const yR=v=> padT+ih-((v-Rmin)/(Rmax-Rmin||1))*ih;
+  let g='';
+  // 网格 + 左右轴刻度
+  for(let k=0;k<=4;k++){
+    const yy=padT+k*ih/4;
+    g+=`<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" stroke="#eeeef2"/>`;
+    const lv=Lmax*(1-k/4);
+    g+=`<text x="${padL-9}" y="${yy+4}" text-anchor="end" class="ax">${(cfg.yL&&cfg.yL.fmt?cfg.yL.fmt(lv):Math.round(lv))}</text>`;
+    if(Rvals.length){
+      const rv=Rmin+(Rmax-Rmin)*(1-k/4);
+      g+=`<text x="${W-padR+9}" y="${yy+4}" text-anchor="start" class="ax">${(cfg.yR&&cfg.yR.fmt?cfg.yR.fmt(rv):Math.round(rv))}</text>`;
+    }
+  }
+  // 轴标签：远离刻度，避免重叠
+  if(cfg.yL&&cfg.yL.label) g+=`<text x="${padL-30}" y="${padT+4}" text-anchor="end" class="ax" font-weight="600">${cfg.yL.label}</text>`;
+  if(cfg.yR&&cfg.yR.label&&Rvals.length) g+=`<text x="${W-padR+30}" y="${padT+4}" text-anchor="start" class="ax" font-weight="600">${cfg.yR.label}</text>`;
+  // 参考线
+  if(cfg.ref!=null){
+    const ry=yR(cfg.ref);
+    g+=`<line x1="${padL}" y1="${ry}" x2="${W-padR}" y2="${ry}" stroke="#ff3b30" stroke-dasharray="5 4" opacity=".5"/>
+        <text x="${padL+4}" y="${ry-5}" text-anchor="start" class="ax" fill="#ff3b30">${cfg.refLabel||''}</text>`;
+  }
+  // 序列
+  cfg.series.forEach(s=>{
+    const yf = s.axis==='r'? yR : yL;
+    if(s.type==='bar'){
+      s.values.forEach((v,i)=>{
+        if(v==null) return;
+        const yy=yf(v);
+        g+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,(padT+ih)-yy).toFixed(1)}" rx="${Math.min(3,bw/2)}" fill="${s.color}" opacity=".85"/>`;
+      });
+    }else{
+      const pts=[];
+      s.values.forEach((v,i)=>{ if(v!=null) pts.push([x(i), yf(v)]); });
+      if(pts.length>1){
+        if(s.type==='area'){
+          const path=`M${pts[0][0]},${padT+ih} `+pts.map(p=>`L${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')+` L${pts[pts.length-1][0]},${padT+ih} Z`;
+          g+=`<path d="${path}" fill="${s.color}" opacity=".1"/>`;
+        }
+        g+=`<polyline fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/>`;
+        pts.forEach(p=>{ g+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="#fff" stroke="${s.color}" stroke-width="2"/>`; });
+      }
+    }
+  });
+  // X 轴标签
+  const stepLab=Math.max(1,Math.ceil(n/12));
+  dates.forEach((dt,i)=>{ if(i%stepLab===0) g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" class="ax">${cfg.xLab?cfg.xLab(dt,i):dt.slice(5)}</text>`; });
+  // 悬停命中带 + 十字线
+  g+=`<line id="xhair" x1="0" y1="${padT}" x2="0" y2="${padT+ih}" stroke="#1d1d1f" stroke-width="1" opacity="0"/>`;
+  dates.forEach((dt,i)=>{
+    const x0 = n===1? padL : padL+i*iw/n, w = iw/n;
+    g+=`<rect class="hit" data-i="${i}" x="${(x0).toFixed(1)}" y="${padT}" width="${w.toFixed(1)}" height="${ih}" fill="transparent"/>`;
+  });
+  const leg=cfg.series.filter(s=>!s.hideLegend).map((s,i)=>`<span class="lg" data-si="${cfg.series.indexOf(s)}"><span class="sw" style="background:${s.color}"></span>${esc(s.name)}</span>`).join('');
+  return `<div class="chart-box"><svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="xMidYMid meet">${g}</svg>
+    <div class="chart-legend">${leg}</div></div>`;
+}
+function bindComboChart(boxSel, cfg, onClick){
+  const box=$(boxSel); if(!box) return;
+  const svg=box.querySelector('svg'); if(!svg) return;
+  const xh=svg.querySelector('#xhair');
+  box.querySelectorAll('.hit').forEach(hit=>{
+    hit.addEventListener('mousemove', ev=>{
+      const i=+hit.dataset.i, d=cfg.dates[i];
+      const W=860, padL=48, padR=48, iw=W-padL-padR, n=cfg.dates.length;
+      const cx = n===1? padL+iw/2 : padL+i*iw/(n-1);
+      xh.setAttribute('x1',cx); xh.setAttribute('x2',cx); xh.setAttribute('opacity','.35');
+      let rows=cfg.series.filter(s=>!ST.hiddenSeries[s.name]).map(s=>{
+        const v=s.values[i];
+        return `<div class="tt-r"><i style="background:${s.color}"></i>${esc(s.name)}<b>${v==null?'—':(s.fmt?s.fmt(v):v)}</b></div>`;
+      }).join('');
+      showTip(`<div class="tt-d">${d}</div>${rows}`, ev);
+    });
+    hit.addEventListener('mouseleave', ()=>{ xh.setAttribute('opacity','0'); hideTip(); });
+    if(onClick) hit.addEventListener('click', ()=>onClick(cfg.dates[+hit.dataset.i]));
+  });
+  box.querySelectorAll('.chart-legend .lg').forEach(lg=>{
+    const si=+lg.dataset.si, s=cfg.series[si];
+    if(!s) return;
+    if(ST.hiddenSeries[s.name]) lg.classList.add('off');
+    lg.onclick=()=>{ ST.hiddenSeries[s.name]=!ST.hiddenSeries[s.name]; (cfg.rerender?cfg.rerender():renderDailySection()); };
+  });
+}
+
+/* ================= 版本日志弹窗 ================= */
+function renderChangelog(){
+  $('#clList').innerHTML=CHANGELOG.map(c=>`
+    <div class="cl-item">
+      <div class="cl-v"><div class="v">${c.v}</div><div class="dt">${c.date}</div></div>
+      <div class="cl-body">
+        <div class="ti">${esc(c.title)}</div>
+        ${c.items.map(([k,s])=>`<div class="cl-li"><span class="k tag ${CL_META[k][1]}">${CL_META[k][0]}</span><span>${esc(s)}</span></div>`).join('')}
+      </div>
+    </div>`).join('');
+}
+$('#verPill').onclick=()=>$('#changelogMask').classList.add('on');
+$('#clClose').onclick=()=>$('#changelogMask').classList.remove('on');
+
+/* ================= Toast ================= */
+let _toastTimer=null;
+function toast(msg){
+  let el=$('#toast');
+  if(!el){ el=document.createElement('div'); el.id='toast'; document.body.appendChild(el); }
+  el.innerHTML='<span class="dt">⟳</span>'+msg;
+  el.classList.add('on');
+  clearTimeout(_toastTimer);
+  _toastTimer=setTimeout(()=>el.classList.remove('on'), 4000);
+}
+
+/* ================= 通用二次确认 ================= */
+let _cfOnOk=null;
+function showConfirm({title,html,confirmText='确认',danger=false,onOk}){
+  $('#cf_title').textContent=title||'确认操作';
+  $('#cf_body').innerHTML=html||'';
+  const ok=$('#cf_ok');
+  ok.textContent=confirmText;
+  ok.className='btn '+(danger?'btn-del':'btn-primary');
+  _cfOnOk=onOk||null;
+  $('#confirmMask').classList.add('on');
+}
+$('#cf_cancel').onclick=()=>{ $('#confirmMask').classList.remove('on'); _cfOnOk=null; };
+$('#cf_ok').onclick=async()=>{
+  const fn=_cfOnOk; $('#confirmMask').classList.remove('on'); _cfOnOk=null;
+  if(fn) await fn();
+};
+
+/* ================= 周期管理 ================= */
+$('#managePeriodBtn').onclick=async()=>{
+  if(!ST.rid){alert('请先选择直播间');return;}
+  const room=ST.rooms.find(r=>r.id===ST.rid);
+  $('#pmRoomTag').textContent=room?room.name:'';
+  renderPeriodManage();
+  $('#pmanageMask').classList.add('on');
+};
+$('#pmClose').onclick=()=>$('#pmanageMask').classList.remove('on');
+function renderPeriodManage(){
+  const periods=(ST.scores&&ST.scores.periods)||[];
+  const box=$('#pmList');
+  if(!periods.length){ box.innerHTML='<div class="hint" style="padding:24px 0;text-align:center">暂无打分周期</div>'; return; }
+  box.innerHTML=periods.map(p=>`
+    <div class="pm-row">
+      <div style="flex:1">
+        <div style="font-weight:700">${esc(p.label)}
+          <span class="tag ${p.kind==='manual'?'orange':'blue'}">${p.kind==='manual'?'手动周期':'滚动月 · 自动归集'}</span></div>
+        <div class="hint">${p.start} ~ ${p.end}</div>
+      </div>
+      ${p.kind==='manual'
+        ? `<button class="btn btn-del btn-sm" data-label="${esc(p.label)}" data-start="${p.start}">删除</button>`
+        : `<span class="hint">—</span>`}
+    </div>`).join('');
+  box.querySelectorAll('button[data-label]').forEach(btn=>{
+    btn.onclick=()=>{
+      const label=btn.dataset.label, start=btn.dataset.start;
+      showConfirm({
+        title:'删除打分周期',
+        html:`确定要删除周期「<b>${esc(label)}</b>」（${start} 起）吗？<br><br>
+              <span style="color:var(--red)">⚠ 此操作不可恢复</span>，该周期下的全部打分记录与看板展示将被级联删除。<br>
+              原始底表数据与在线表格<strong>不受任何影响</strong>；如需恢复可重新创建同名周期。`,
+        danger:true, confirmText:'确认删除',
+        onOk:async()=>{
+          const res=await api('/api/rooms/'+ST.rid+'/periods?label='+encodeURIComponent(label),{method:'DELETE'});
+          if(res.error){alert(res.error);return;}
+          await loadRooms(); await selectRoom(ST.rid);
+          renderPeriodManage();
+          if(res.warning) setTimeout(()=>toast('提示：'+res.warning),150);
+        }
+      });
+    };
+  });
+}
+
+/* ================= 添加直播间 ================= */
+/* 子表编辑器：每行 = 子表ID + 年份/标签，可增删（用于按年份区分多个子表） */
+function addSheetRow(container, id, label){
+  const div=document.createElement('div');
+  div.className='sheet-row';
+  div.innerHTML=`<input class="inp sheet-id" placeholder="子表ID 如 63600f">
+    <input class="inp sheet-label" placeholder="年份 如 2025">
+    <button type="button" class="sheet-del" title="删除该子表">✕</button>`;
+  if(id) div.querySelector('.sheet-id').value=id;
+  if(label) div.querySelector('.sheet-label').value=label;
+  div.querySelector('.sheet-del').onclick=()=>div.remove();
+  container.appendChild(div);
+}
+function collectSheets(container){
+  const out=[];
+  container.querySelectorAll('.sheet-row').forEach(row=>{
+    const id=row.querySelector('.sheet-id').value.trim();
+    const label=row.querySelector('.sheet-label').value.trim();
+    if(id) out.push({id, label});
+  });
+  return out;
+}
+$('#addRoomBtn').onclick=()=>{ $('#f_sheets').innerHTML=''; $('#roomMask').classList.add('on'); };
+$('#roomCancel').onclick=()=>$('#roomMask').classList.remove('on');
+$('#f_addSheet').onclick=()=>addSheetRow($('#f_sheets'));
+$('#roomSubmit').onclick=async()=>{
+  const name=$('#f_name').value.trim();
+  const url=$('#f_url').value.trim();
+  if(!name||!url){ alert('请填写直播间名称与飞书底表链接'); return; }
+  const sheets=collectSheets($('#f_sheets'));
+  const hosts=parseRoster($('#f_hosts').value); const dirs=parseRoster($('#f_dirs').value);
+  await withBusy($('#roomSubmit'),'创建中…',async()=>{
+    const r=await api('/api/rooms',{method:'POST',body:JSON.stringify({name,feishu_url:url,sheets,hosts,dirs})});
+    if(r.error){ alert(r.error); return; }
+    $('#roomMask').classList.remove('on');
+    // 清空表单，避免下次打开残留
+    $('#f_name').value=''; $('#f_url').value=''; $('#f_hosts').value=''; $('#f_dirs').value=''; $('#f_sheets').innerHTML='';
+    await loadRooms();
+    if(r.room){
+      if(r.syncing) toast('已创建，正在后台读取在线底表，完成后自动加载…');
+      selectRoom(r.room.id);
+    }
+    if(r.warning) setTimeout(()=>toast('提示：'+r.warning),200);
+  });
+};
+function parseRoster(txt){
+  const o={}; txt.split('\n').forEach(line=>{ const m=line.split(/[:：]/); if(m.length>=2){const k=m[0].trim(),v=m[1].trim(); if(k) o[k]=v||k;} });
+  return o;
+}
+
+/* ================= 新建周期 ================= */
+$('#addPeriodBtn').onclick=()=>{ if(!ST.rid){alert('请先选择直播间');return;} $('#periodMask').classList.add('on'); };
+$('#periodCancel').onclick=()=>$('#periodMask').classList.remove('on');
+$('#periodSubmit').onclick=async()=>{
+  const label=$('#p_label').value.trim(); const start=$('#p_start').value; const end=$('#p_end').value;
+  if(!label||!start||!end){ alert('请填写周期名称、开始与结束日期'); return; }
+  const r=await api('/api/rooms/'+ST.rid+'/periods',{method:'POST',body:JSON.stringify({label,start,end})});
+  $('#periodMask').classList.remove('on');
+  await loadRooms(); selectRoom(ST.rid);
+  if(ST.scores) ST.period=label;
+  if(r.warning) setTimeout(()=>toast('提示：'+r.warning),200);
+};
+
+/* ================= 直播间配置 ================= */
+const rosterToText=o=>Object.entries(o||{}).map(([k,v])=>k+':'+(v||k)).join('\n');
+$('#configBtn').onclick=async()=>{
+  if(!ST.rid){alert('请先选择直播间');return;}
+  const c=await api('/api/rooms/'+ST.rid+'/config');
+  if(c.error){alert(c.error);return;}
+  $('#cfgRoomTag').textContent=c.name;
+  $('#c_name').value=c.name||'';
+  $('#c_url').value=c.feishu_url||'';
+  // 子表列表：优先 sheets，兼容旧版单一 sheet_id
+  const cSheets=$('#c_sheets'); cSheets.innerHTML='';
+  const sl=(c.sheets&&c.sheets.length)?c.sheets:((c.sheet_id)?[{id:c.sheet_id,label:''}]:[]);
+  sl.forEach(s=>addSheetRow(cSheets,s.id,s.label));
+  $('#c_hosts').value=rosterToText(c.hosts);
+  $('#c_dirs').value=rosterToText(c.directors);
+  $('#configMask').classList.add('on');
+};
+$('#c_addSheet').onclick=()=>addSheetRow($('#c_sheets'));
+$('#cfgCancel').onclick=()=>$('#configMask').classList.remove('on');
+$('#cfgSubmit').onclick=async()=>{
+  const name=$('#c_name').value.trim();
+  if(!name){alert('请填写直播间名称');return;}
+  const body={
+    name,
+    feishu_url:$('#c_url').value.trim(),
+    sheets:collectSheets($('#c_sheets')),
+    hosts:parseRoster($('#c_hosts').value),
+    directors:parseRoster($('#c_dirs').value),
+  };
+  const r=await api('/api/rooms/'+ST.rid+'/config',{method:'POST',body:JSON.stringify(body)});
+  $('#configMask').classList.remove('on');
+  if(r.error){alert(r.error);return;}
+  await loadRooms(); selectRoom(ST.rid);
+  if(r.need_refresh) setTimeout(()=>toast('在线链接已变更：请点击「刷新」以从新底表同步数据'),200);
+  else if(r.warning) setTimeout(()=>toast('提示：'+r.warning),200);
+};
+
+/* ================= 打分标准 ================= */
+const STEP_DEFS=[
+  {key:'sale_steps', name:'销售达成阶梯', hint:'达成率 = 完成数/目标（未扣退货），主播与导播共用'},
+  {key:'stay_steps', name:'停留时长阶梯（秒）', hint:'按日均停留秒数取档'},
+  {key:'fan_steps', name:'转粉率阶梯（%）（主播）', hint:'按日均转粉率取档'},
+  {key:'clk_steps', name:'点击率相对比阶梯（导播）', hint:'相对比 = 本人时段点击率 / 当天全场均值'},
+];
+function buildStepEditors(rules){
+  const box=$('#stepEditors'); box.innerHTML='';
+  STEP_DEFS.forEach(def=>{
+    const steps=(rules[def.key]||[]).slice();
+    const sec=document.createElement('div'); sec.className='rule-sec';
+    sec.innerHTML=`<h4>${def.name} <span class="d">${def.hint}</span></h4>
+      <table class="steps-tbl"><thead><tr><th style="text-align:left">阈值 ≥</th><th>得分</th><th></th></tr></thead>
+      <tbody></tbody></table>
+      <button class="add-step">＋ 添加阶梯</button>`;
+    const tb=sec.querySelector('tbody');
+    const addRow=(thr,sc)=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td style="text-align:left"><input type="number" step="0.01" class="s-thr" value="${thr}"></td>
+        <td><input type="number" step="0.5" class="s-sc" value="${sc}"></td>
+        <td><button class="del-row" title="删除">✕</button></td>`;
+      tr.querySelector('.del-row').onclick=()=>tr.remove();
+      tb.appendChild(tr);
+    };
+    steps.forEach(s=>addRow(s[0],s[1]));
+    if(!steps.length) addRow(0,0);
+    sec.querySelector('.add-step').onclick=()=>addRow(0,0);
+    box.appendChild(sec);
+  });
+}
+function collectStepEditors(){
+  const out={};
+  document.querySelectorAll('#stepEditors .rule-sec').forEach((sec,i)=>{
+    const key=STEP_DEFS[i].key;
+    const steps=[];
+    sec.querySelectorAll('tbody tr').forEach(tr=>{
+      const t=parseFloat(tr.querySelector('.s-thr').value);
+      const s=parseFloat(tr.querySelector('.s-sc').value);
+      if(!isNaN(t)&&!isNaN(s)) steps.push([t,s]);
+    });
+    steps.sort((a,b)=>b[0]-a[0]);
+    out[key]=steps.length?steps:[[0,0]];
+  });
+  return out;
+}
+$('#rulesBtn').onclick=async()=>{
+  if(!ST.rid){alert('请先选择直播间');return;}
+  const r=await api('/api/rooms/'+ST.rid+'/rules');
+  if(r.error){alert(r.error);return;}
+  const room=ST.rooms.find(x=>x.id===ST.rid);
+  $('#ruleRoomTag').textContent=(room?room.name+' · ':'')+(r.custom?'自定义标准':'默认标准');
+  $('#w_perf').value=r.rules.weights.perf;
+  $('#w_hour').value=r.rules.weights.hour;
+  $('#hh_base').value=r.rules.host_hours.base; $('#hh_cap').value=r.rules.host_hours.cap;
+  $('#dh_base').value=r.rules.dir_hours.base;  $('#dh_cap').value=r.rules.dir_hours.cap;
+  buildStepEditors(r.rules);
+  $('#rulesMask').classList.add('on');
+};
+$('#ruleCancel').onclick=()=>$('#rulesMask').classList.remove('on');
+$('#ruleSubmit').onclick=async()=>{
+  const wp=parseFloat($('#w_perf').value), wh=parseFloat($('#w_hour').value);
+  if(isNaN(wp)||isNaN(wh)||wp<0||wp>1||wh<0||wh>1){alert('权重应为 0~1 之间的数值');return;}
+  const rules={
+    weights:{perf:wp,hour:wh},
+    host_hours:{base:parseFloat($('#hh_base').value)||100,cap:parseFloat($('#hh_cap').value)||110},
+    dir_hours:{base:parseFloat($('#dh_base').value)||175,cap:parseFloat($('#dh_cap').value)||185},
+  };
+  Object.assign(rules,collectStepEditors());
+  const r=await api('/api/rooms/'+ST.rid+'/rules',{method:'POST',body:JSON.stringify({rules})});
+  if(r.error){alert(r.error);return;}
+  $('#rulesMask').classList.remove('on');
+  await loadRooms(); selectRoom(ST.rid);
+  if(r.warning) setTimeout(()=>toast('提示：'+r.warning),200);
+};
+$('#ruleReset').onclick=async()=>{
+  if(!confirm('确定恢复为系统默认打分标准？该直播间的自定义设置将被清除。')) return;
+  const r=await api('/api/rooms/'+ST.rid+'/rules',{method:'POST',body:JSON.stringify({reset:true})});
+  if(r.error){alert(r.error);return;}
+  $('#rulesMask').classList.remove('on');
+  await loadRooms(); selectRoom(ST.rid);
+  if(r.warning) setTimeout(()=>toast('提示：'+r.warning),200);
+};
+
+/* ================= 刷新 ================= */
+$('#refreshBtn').onclick=async()=>{
+  if(!ST.rid) return;
+  showSyncingPlaceholder();
+  const r=await api('/api/rooms/'+ST.rid+'/refresh'+(ST.sheetKey?'?sheet='+encodeURIComponent(ST.sheetKey):''),{method:'POST'});
+  if(r.error){ alert(r.error); return; }
+  pollSync();
+  if(r.warning) setTimeout(()=>toast(r.warning),200);
+};
+
+/* Esc 关闭最上层弹窗 */
+document.addEventListener('keydown', e=>{
+  if(e.key!=='Escape') return;
+  ['#confirmMask','#changelogMask','#pmanageMask','#rulesMask','#configMask','#periodMask','#roomMask'].forEach(id=>{
+    const m=$(id);
+    if(m&&m.classList.contains('on')){ m.classList.remove('on'); return; }
+  });
+});
+
+/* SVG 轴文本样式 */
+const axStyle=document.createElement('style');
+axStyle.textContent='.ax{font-size:10px;fill:#86868b;font-family:-apple-system,"PingFang SC",sans-serif}';
+document.head.appendChild(axStyle);
+
+/* ================= 启动 ================= */
+renderChangelog();
+boot();
+</script>
+</body>
+</html>
